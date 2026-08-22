@@ -1,4 +1,8 @@
-# Analogy
+<p align="center">
+  <img src="./docs/analogy.svg" alt="" width="96" height="96">
+</p>
+
+<h1 align="center">Analogy</h1>
 
 An Android app that makes phone use at home cost something. While connected to the
 Home Network, apps are unusable unless there is Balance left, and the only way to get
