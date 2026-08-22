@@ -83,8 +83,8 @@ class MainActivity : ComponentActivity() {
                         }
                         item { MasterSwitch(state, refresh) }
                         item { BalanceCard(state) }
-                        item { SetupCard(state, refresh) }
                         item { GrantSizeCard(state) }
+                        item { SetupCard(state, refresh) }
                         item { AppsCard(state) }
                         item {
                             Text(

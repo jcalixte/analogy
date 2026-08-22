@@ -35,6 +35,8 @@ Then put the tag somewhere you have to stand up to reach.
 
 Note: **every `installDebug` switches the accessibility service back off** — that is Android's
 behaviour for a reinstalled service, not a fault in the app. Re-enable it after each install.
+`adb shell am force-stop com.jclab.analogy` does the same, since the service lives in the app's
+process and Android does not rebind it; relaunch the activity instead of force-stopping.
 
 ## Exercising the Block Screen
 
