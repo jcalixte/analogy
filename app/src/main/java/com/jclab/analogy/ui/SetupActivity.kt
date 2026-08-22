@@ -87,7 +87,12 @@ class SetupActivity : ComponentActivity() {
                             )
                         }
                         SetupRow("Show the Balance", setup.canNotify, "Allow") {
-                            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            // Requesting POST_NOTIFICATIONS is silent once it is granted, and
+                            // silent again after two refusals, so the button would do nothing in
+                            // exactly the states you would tap it. The settings screen always
+                            // opens and can toggle it either way.
+                            if (setup.canNotify) openNotificationSettings()
+                            else notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
                         SetupRow("Home Network", setup.homeNetworkChosen, "Choose") {
                             startActivity(HomeNetworkActivity.intent(this@SetupActivity))
@@ -99,6 +104,13 @@ class SetupActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun openNotificationSettings() {
+        startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        )
     }
 
     @Composable
