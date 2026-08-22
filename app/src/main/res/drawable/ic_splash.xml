@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 288dp splash canvas; the system masks it to a circle showing the inner two thirds. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <group
+        android:scaleX="5"
+        android:scaleY="5"
+        android:translateX="84"
+        android:translateY="84">
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M5,21c0.5,-4.5 2.5,-8 7,-10"
+            android:strokeColor="@color/analogy_leaf"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="2" />
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M9,18c6.218,0 10.5,-3.288 11,-12v-2h-4.014c-9,0 -11.986,4 -12,9c0,1 0,3 2,5h3l0.014,0"
+            android:strokeColor="@color/analogy_leaf"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="2" />
+    </group>
+</vector>
