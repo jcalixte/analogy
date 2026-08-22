@@ -229,7 +229,9 @@ class MainActivity : ComponentActivity() {
                 else MaterialTheme.colorScheme.error,
             )
             Text(label, modifier = Modifier.padding(start = 12.dp).weight(1f))
-            if (!done) TextButton(onClick = onClick) { Text(action) }
+            // Done rows stay actionable: pairing a replacement Tag or moving house has to be
+            // reachable, and hiding the button once the tick appears makes both impossible.
+            TextButton(onClick = onClick) { Text(if (done) "Change" else action) }
         }
     }
 
