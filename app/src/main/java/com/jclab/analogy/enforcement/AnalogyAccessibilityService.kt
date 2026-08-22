@@ -1,0 +1,287 @@
+package com.jclab.analogy.enforcement
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
+import com.jclab.analogy.BuildConfig
+import com.jclab.analogy.data.AnalogyState
+import com.jclab.analogy.data.AnalogyStore
+import com.jclab.analogy.data.SafetyFloor
+import com.jclab.analogy.domain.Conditions
+import com.jclab.analogy.domain.Enforcement
+import com.jclab.analogy.domain.Ledger
+import com.jclab.analogy.domain.TAMPER_GAP_THRESHOLD_MILLIS
+import com.jclab.analogy.domain.TamperEntry
+import com.jclab.analogy.domain.dayOf
+import com.jclab.analogy.domain.enforce
+import com.jclab.analogy.domain.needsDayGrant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+
+/**
+ * Watches which app is in the foreground, spends the Balance while a Blocked App is on screen,
+ * and raises the Block Screen when it runs out.
+ */
+class AnalogyAccessibilityService : AccessibilityService() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private lateinit var store: AnalogyStore
+    private lateinit var safetyFloor: SafetyFloor
+    private lateinit var notifications: Notifications
+    private lateinit var blockScreen: BlockScreen
+    private lateinit var homeNetwork: HomeNetworkMonitor
+
+    private var settings = AnalogyState()
+    private var ledger = Ledger()
+    private var foregroundPackage: String? = null
+    private var onHomeNetwork = false
+    private var screenOn = true
+    private var warned = false
+
+    private var ticker: Job? = null
+    private var lastTickElapsed = 0L
+    private var lastShownMinutes = -1
+
+    private val launchableCache = mutableMapOf<String, Boolean>()
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            screenOn = intent.action == Intent.ACTION_SCREEN_ON
+            if (!screenOn) persistLedger()
+            evaluate()
+        }
+    }
+
+    /**
+     * A Tag Scan is verified in TagScanActivity, which then tells the service. Because a Grant
+     * sets rather than adds, the activity can also write the Grant to the store without any risk
+     * of the two paths compounding.
+     */
+    private val grantReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            ledger = ledger.granted(settings.grantSizeMinutes)
+            warned = false
+            notifications.clearWarning()
+            persistLedger()
+            evaluate()
+        }
+    }
+
+    /** Debug builds only: drains the Balance so the Block Screen can be exercised on demand. */
+    private val debugSpendReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            ledger = ledger.consumed(ledger.balanceMillis)
+            persistLedger()
+            evaluate()
+        }
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        store = AnalogyStore(this)
+        safetyFloor = SafetyFloor(this)
+        notifications = Notifications(this)
+        blockScreen = BlockScreen(this) { BlockScreen.goHome(this) }
+        homeNetwork = HomeNetworkMonitor(this) { ssid ->
+            onHomeNetwork = ssid != null && ssid == settings.homeSsid
+            evaluate()
+        }
+
+        val initial = store.stateNow()
+        settings = initial
+        ledger = initial.ledger
+        recordTamperGap(initial.lastSeenAtEpochMillis)
+
+        notifications.clearNotEnforcing()
+        registerReceiver(
+            screenReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            },
+        )
+        registerReceiver(grantReceiver, IntentFilter(ACTION_TAG_GRANT), RECEIVER_NOT_EXPORTED)
+        if (BuildConfig.DEBUG) {
+            registerReceiver(debugSpendReceiver, IntentFilter(ACTION_DEBUG_SPEND), RECEIVER_EXPORTED)
+        }
+        homeNetwork.start()
+
+        scope.launch {
+            store.state.collectLatest { latest ->
+                settings = latest
+                evaluate()
+            }
+        }
+        scope.launch { heartbeat() }
+
+        evaluate()
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val pkg = event.packageName?.toString() ?: return
+        // Our own overlay must never be mistaken for the foreground app, or showing the Block
+        // Screen would immediately look like an Allowed App and tear it back down.
+        if (pkg == packageName || pkg == foregroundPackage) return
+        if (!isTrackable(pkg)) return
+        foregroundPackage = pkg
+        evaluate()
+    }
+
+    override fun onInterrupt() = Unit
+
+    override fun onDestroy() {
+        persistLedger()
+        scope.launch { store.setLastSeenAt(System.currentTimeMillis()) }
+        stopTicker()
+        blockScreen.hide()
+        notifications.clearBalance()
+        homeNetwork.stop()
+        runCatching { unregisterReceiver(screenReceiver) }
+        runCatching { unregisterReceiver(grantReceiver) }
+        runCatching { unregisterReceiver(debugSpendReceiver) }
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun evaluate() {
+        ledger = ledger.rolledTo(dayOf(Instant.now(), ZoneId.systemDefault()))
+        val conditions = Conditions(
+            onHomeNetwork = onHomeNetwork,
+            screenOn = screenOn,
+            foregroundIsBlockedApp = isBlockedApp(foregroundPackage),
+            enforcementEnabled = settings.enforcementEnabled,
+        )
+
+        var enforcement = enforce(conditions, ledger)
+        if (needsDayGrant(enforcement, ledger)) {
+            ledger = ledger.dayGranted(settings.grantSizeMinutes)
+            warned = false
+            persistLedger()
+            enforcement = enforce(conditions, ledger)
+        }
+        apply(enforcement)
+    }
+
+    private fun apply(enforcement: Enforcement) {
+        if (enforcement.showBlockScreen) blockScreen.show() else blockScreen.hide()
+
+        if (enforcement.restrictionActive) {
+            val minutes = ledger.balanceMinutesCeil
+            if (minutes != lastShownMinutes) {
+                lastShownMinutes = minutes
+                notifications.showBalance(minutes)
+            }
+            if (!warned && minutes in 1..Notifications.WARNING_THRESHOLD_MINUTES) {
+                warned = true
+                notifications.showWarning(minutes)
+            }
+        } else {
+            lastShownMinutes = -1
+            notifications.clearBalance()
+        }
+
+        if (enforcement.consuming) ensureTicker() else stopTicker()
+    }
+
+    private fun ensureTicker() {
+        if (ticker?.isActive == true) return
+        lastTickElapsed = SystemClock.elapsedRealtime()
+        ticker = scope.launch {
+            while (isActive) {
+                delay(TICK_MILLIS)
+                val now = SystemClock.elapsedRealtime()
+                ledger = ledger.consumed(now - lastTickElapsed)
+                lastTickElapsed = now
+                evaluate()
+            }
+        }
+    }
+
+    private fun stopTicker() {
+        ticker?.cancel()
+        ticker = null
+    }
+
+    private suspend fun heartbeat() {
+        while (scope.isActive) {
+            delay(HEARTBEAT_MILLIS)
+            store.setLastSeenAt(System.currentTimeMillis())
+            store.saveLedger(ledger)
+        }
+    }
+
+    private fun persistLedger() {
+        val snapshot = ledger
+        scope.launch { store.saveLedger(snapshot) }
+    }
+
+    /**
+     * A gap since the last heartbeat means the app could not enforce Restriction — whether that
+     * was a deliberate disable or a battery manager is not knowable from here.
+     */
+    private fun recordTamperGap(lastSeenAt: Long?) {
+        if (lastSeenAt == null) return
+        val now = System.currentTimeMillis()
+        if (now - lastSeenAt < TAMPER_GAP_THRESHOLD_MILLIS) return
+        scope.launch { store.appendTamperEntry(TamperEntry(lastSeenAt, now)) }
+    }
+
+    private fun isBlockedApp(pkg: String?): Boolean {
+        if (pkg == null) return false
+        if (pkg in safetyFloor.packages) return false
+        return pkg !in settings.allowedPackages
+    }
+
+    /**
+     * Guards against system surfaces that fire window events but are not apps you can open.
+     *
+     * Safety-floor packages are always trackable: the Pixel Launcher has no LAUNCHER-category
+     * activity, so a launch-intent check alone drops it — and then going Home never updates the
+     * foreground app, leaving the Block Screen pinned over the home screen forever.
+     */
+    private fun isTrackable(pkg: String): Boolean =
+        pkg in safetyFloor.packages || launchableCache.getOrPut(pkg) {
+            packageManager.getLaunchIntentForPackage(pkg) != null
+        }
+
+    companion object {
+        private const val TICK_MILLIS = 1_000L
+        private const val HEARTBEAT_MILLIS = 60_000L
+
+        const val ACTION_TAG_GRANT = "com.jclab.analogy.TAG_GRANT"
+        const val ACTION_DEBUG_SPEND = "com.jclab.analogy.DEBUG_SPEND"
+
+        fun broadcastGrant(context: Context) {
+            context.sendBroadcast(
+                Intent(ACTION_TAG_GRANT).setPackage(context.packageName)
+            )
+        }
+
+        /**
+         * Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES reads back null on Android 17, so the
+         * enabled-service list has to come from AccessibilityManager rather than the setting.
+         */
+        fun isEnabled(context: Context): Boolean =
+            context.getSystemService(AccessibilityManager::class.java)
+                ?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                ?.any { it.resolveInfo?.serviceInfo?.packageName == context.packageName }
+                ?: false
+    }
+}
