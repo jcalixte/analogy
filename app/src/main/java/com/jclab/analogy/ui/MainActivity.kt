@@ -1,19 +1,14 @@
 package com.jclab.analogy.ui
 
-import android.Manifest
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,17 +23,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,7 +40,6 @@ import com.jclab.analogy.data.AnalogyStore
 import com.jclab.analogy.domain.GRANT_SIZE_CEILING_MINUTES
 import com.jclab.analogy.domain.GRANT_SIZE_FLOOR_MINUTES
 import com.jclab.analogy.domain.TamperEntry
-import com.jclab.analogy.enforcement.AnalogyAccessibilityService
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -68,6 +59,7 @@ class MainActivity : ComponentActivity() {
                 val state by store.state.collectAsStateWithLifecycle(initialValue = AnalogyState())
                 var refresh by remember { mutableIntStateOf(0) }
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
+                val setup = remember(refresh, state) { readSetupStatus(this, state) }
 
                 Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
                     LazyColumn(
@@ -81,11 +73,11 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.padding(top = 24.dp),
                             )
                         }
-                        item { MasterSwitch(state, refresh) }
+                        item { MasterSwitch(state, setup) }
                         item { BalanceCard(state) }
                         item { GrantSizeCard(state) }
-                        item { SetupCard(state, refresh) }
                         item { AppsCard(state) }
+                        item { SetupEntry(setup) }
                         item {
                             Text(
                                 "Tamper log",
@@ -113,10 +105,8 @@ class MainActivity : ComponentActivity() {
      * in the Tamper Log rather than prevented — the app records, it does not resist.
      */
     @Composable
-    private fun MasterSwitch(state: AnalogyState, refresh: Int) {
-        val serviceEnabled = remember(refresh) {
-            AnalogyAccessibilityService.isEnabled(this)
-        }
+    private fun MasterSwitch(state: AnalogyState, setup: SetupStatus) {
+        val serviceEnabled = setup.serviceEnabled
         val on = serviceEnabled && state.enforcementEnabled
         Button(
             onClick = {
@@ -180,58 +170,23 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun SetupCard(state: AnalogyState, refresh: Int) {
-        val notifications = rememberLauncherForActivityResult(
-            ActivityResultContracts.RequestPermission()
-        ) { }
-        val enforcing = remember(refresh) { AnalogyAccessibilityService.isEnabled(this) }
-        val canOverlay = remember(refresh) { Settings.canDrawOverlays(this) }
-        val canNotify = remember(refresh) {
-            NotificationManagerCompat.from(this).areNotificationsEnabled()
-        }
-
+    private fun SetupEntry(setup: SetupStatus) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp)) {
                 Text("Setup", style = MaterialTheme.typography.titleMedium)
-                SetupRow("Enforcement service", enforcing, "Turn on") {
-                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                }
-                SetupRow("Draw the Block Screen", canOverlay, "Allow") {
-                    startActivity(
-                        Intent(
-                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:$packageName"),
-                        )
-                    )
-                }
-                SetupRow("Show the Balance", canNotify, "Allow") {
-                    notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-                SetupRow("Home Network", state.isHomeNetworkChosen, "Choose") {
-                    startActivity(HomeNetworkActivity.intent(this@MainActivity))
-                }
-                SetupRow("Tag", state.isTagPaired, "Pair") {
-                    startActivity(Intent(this@MainActivity, TagPairingActivity::class.java))
-                }
+                Text(
+                    if (setup.isComplete) "Everything Analogy needs is in place."
+                    else "${setup.outstanding} still to do — Analogy cannot enforce anything yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (setup.isComplete) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                Button(
+                    onClick = { startActivity(SetupActivity.intent(this@MainActivity)) },
+                    modifier = Modifier.padding(top = 12.dp),
+                ) { Text(if (setup.isComplete) "Review setup" else "Finish setup") }
             }
-        }
-    }
-
-    @Composable
-    private fun SetupRow(label: String, done: Boolean, action: String, onClick: () -> Unit) {
-        Row(
-            Modifier.fillMaxWidth().padding(top = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                if (done) "✓" else "•",
-                color = if (done) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.error,
-            )
-            Text(label, modifier = Modifier.padding(start = 12.dp).weight(1f))
-            // Done rows stay actionable: pairing a replacement Tag or moving house has to be
-            // reachable, and hiding the button once the tick appears makes both impossible.
-            TextButton(onClick = onClick) { Text(if (done) "Change" else action) }
         }
     }
 
