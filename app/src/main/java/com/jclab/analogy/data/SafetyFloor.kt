@@ -16,6 +16,8 @@ class SafetyFloor(private val context: Context) {
         buildSet {
             add(context.packageName)
             add("com.android.systemui")
+            // Seeing where the time went must never cost Balance.
+            add("com.google.android.apps.wellbeing")
             addNotNull(launcherPackage())
             addNotNull(dialerPackage())
             addNotNull(settingsPackage())
