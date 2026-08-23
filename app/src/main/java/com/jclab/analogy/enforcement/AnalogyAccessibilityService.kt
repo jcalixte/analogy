@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.SystemClock
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import com.jclab.analogy.BuildConfig
@@ -57,12 +58,17 @@ class AnalogyAccessibilityService : AccessibilityService() {
     private var ticker: Job? = null
     private var lastTickElapsed = 0L
     private var lastShownMinutes = -1
+    private var lastEnforcement: Enforcement? = null
 
     private val launchableCache = mutableMapOf<String, Boolean>()
+
+    /** Distinguishes tick lines from separate ticker runs, so a duplicate ticker is visible. */
+    private var tickerSerial = 0
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             screenOn = intent.action == Intent.ACTION_SCREEN_ON
+            log("screen ${intent.action} ticker=${ticker?.isActive == true} balance=${ledger.balanceMillis}ms")
             if (!screenOn) persistLedger()
             evaluate()
         }
@@ -75,6 +81,7 @@ class AnalogyAccessibilityService : AccessibilityService() {
      */
     private val grantReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            log("tag grant -> ${settings.grantSizeMinutes} min")
             ledger = ledger.granted(settings.grantSizeMinutes)
             warned = false
             notifications.clearWarning()
@@ -106,6 +113,7 @@ class AnalogyAccessibilityService : AccessibilityService() {
         val initial = store.stateNow()
         settings = initial
         ledger = initial.ledger
+        log("service connected balance=${ledger.balanceMillis}ms day=${ledger.day} dayGrant=${ledger.dayGrantIssued}")
         recordTamperGap(initial.lastSeenAtEpochMillis)
 
         notifications.clearNotEnforcing()
@@ -140,6 +148,7 @@ class AnalogyAccessibilityService : AccessibilityService() {
         // Screen would immediately look like an Allowed App and tear it back down.
         if (pkg == packageName || pkg == foregroundPackage) return
         if (!isTrackable(pkg)) return
+        log("foreground $foregroundPackage -> $pkg blocked=${isBlockedApp(pkg)}")
         foregroundPackage = pkg
         evaluate()
     }
@@ -147,6 +156,7 @@ class AnalogyAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
+        log("service destroyed balance=${ledger.balanceMillis}ms")
         persistLedger()
         scope.launch { store.setLastSeenAt(System.currentTimeMillis()) }
         stopTicker()
@@ -161,7 +171,9 @@ class AnalogyAccessibilityService : AccessibilityService() {
     }
 
     private fun evaluate() {
-        ledger = ledger.rolledTo(dayOf(Instant.now(), ZoneId.systemDefault()))
+        val today = dayOf(Instant.now(), ZoneId.systemDefault())
+        if (ledger.day != today) log("day roll ${ledger.day} -> $today, balance wiped")
+        ledger = ledger.rolledTo(today)
         val conditions = Conditions(
             onHomeNetwork = onHomeNetwork,
             screenOn = screenOn,
@@ -171,6 +183,7 @@ class AnalogyAccessibilityService : AccessibilityService() {
 
         var enforcement = enforce(conditions, ledger)
         if (needsDayGrant(enforcement, ledger)) {
+            log("day grant -> ${settings.grantSizeMinutes} min")
             ledger = ledger.dayGranted(settings.grantSizeMinutes)
             warned = false
             persistLedger()
@@ -180,6 +193,13 @@ class AnalogyAccessibilityService : AccessibilityService() {
     }
 
     private fun apply(enforcement: Enforcement) {
+        if (enforcement != lastEnforcement) {
+            lastEnforcement = enforcement
+            log(
+                "state $enforcement wifi=$onHomeNetwork screen=$screenOn " +
+                    "fg=$foregroundPackage balance=${ledger.balanceMillis}ms"
+            )
+        }
         if (enforcement.showBlockScreen) blockScreen.show() else blockScreen.hide()
 
         if (enforcement.restrictionActive) {
@@ -203,25 +223,43 @@ class AnalogyAccessibilityService : AccessibilityService() {
     private fun ensureTicker() {
         if (ticker?.isActive == true) return
         lastTickElapsed = SystemClock.elapsedRealtime()
+        log("ticker start balance=${ledger.balanceMillis}ms fg=$foregroundPackage")
+        val id = ++tickerSerial
         ticker = scope.launch {
             while (isActive) {
                 delay(TICK_MILLIS)
                 val now = SystemClock.elapsedRealtime()
-                ledger = ledger.consumed(now - lastTickElapsed)
+                val delta = now - lastTickElapsed
+                ledger = ledger.consumed(delta)
                 lastTickElapsed = now
+                if (delta > TICK_MILLIS * 2 || ledger.balanceMinutesCeil != lastShownMinutes) {
+                    log(
+                        "tick#$id delta=${delta}ms balance=${ledger.balanceMillis}ms " +
+                            "shown=$lastShownMinutes fg=$foregroundPackage screen=$screenOn"
+                    )
+                }
                 evaluate()
             }
         }
     }
 
     private fun stopTicker() {
+        if (ticker != null) log("ticker stop balance=${ledger.balanceMillis}ms")
         ticker?.cancel()
         ticker = null
+    }
+
+    private fun log(message: String) {
+        if (BuildConfig.DEBUG) Log.d(TAG, message)
     }
 
     private suspend fun heartbeat() {
         while (scope.isActive) {
             delay(HEARTBEAT_MILLIS)
+            log(
+                "heartbeat balance=${ledger.balanceMillis}ms ticker=${ticker?.isActive == true} " +
+                    "fg=$foregroundPackage screen=$screenOn wifi=$onHomeNetwork"
+            )
             store.setLastSeenAt(System.currentTimeMillis())
             store.saveLedger(ledger)
         }
@@ -262,6 +300,7 @@ class AnalogyAccessibilityService : AccessibilityService() {
         }
 
     companion object {
+        private const val TAG = "AnalogyClock"
         private const val TICK_MILLIS = 1_000L
         private const val HEARTBEAT_MILLIS = 60_000L
 
