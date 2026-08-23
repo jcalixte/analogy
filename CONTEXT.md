@@ -49,6 +49,12 @@ _Avoid_: restricted app, locked app
 An app exempt from Restriction — never consumes Balance, never blocked.
 _Avoid_: whitelisted app, whitelist, exempt app
 
+**System Surface**:
+Chrome the system draws over whatever app you are using — the notification shade, the volume
+panel, a heads-up notification, the keyboard. Never the app in the foreground, however loudly it
+announces itself.
+_Avoid_: system app, overlay (that means the Block Screen), systemui
+
 **Block Screen**:
 The full-screen overlay drawn over a Blocked App when Balance is zero.
 _Avoid_: lock screen (that means something else on Android), paywall, interstitial
@@ -79,6 +85,10 @@ _Avoid_: audit log, history, cheat log
 - Leaving the **Home Network** makes **Restriction** dormant; it does not affect the **Balance**
 - **Restriction** is active only when the **Enforcement Switch** is on *and* the **Home Network** is joined
 - Every interval with the **Enforcement Switch** off becomes one **Tamper Log** entry
+- A **System Surface** over a **Blocked App** does not pause the **Balance**; the app underneath
+  is still the app being used
+- The **Balance** does not tick behind the lock screen, whether or not the display is lit
+- Digital Wellbeing is always an **Allowed App**, whatever the user picks
 - The **Balance** is never greater than the **Grant Size**, by any path
 - Changing the **Grant Size** does not alter the current **Balance**; it takes effect at the next **Grant**
 
@@ -98,4 +108,7 @@ _Avoid_: audit log, history, cheat log
 - "whitelisted" — resolved to **Allowed App**, to pair symmetrically with **Blocked App**.
 - "30 minutes more" implied Grants accumulate, which would let a burst of Tag Scans buy an evening — resolved: a **Grant** *sets* the **Balance** to the **Grant Size**, which is therefore a hard ceiling on any single sitting.
 - "30 minutes" was both the default and the maximum — resolved: **Grant Size** is user-editable and defaults to 30; the 60-minute ceiling is the part that lives in code and cannot be edited from the app.
+- the notification shade and the keyboard were treated as apps you had switched to, which
+  stopped the meter until you happened to touch something else — resolved: they are **System
+  Surfaces**, and time spent under one belongs to the app underneath.
 - "first connection each day" would never fire for a phone that stays home overnight — resolved: the **Day Grant** triggers on the first moment **Restriction** is *active* in a **Day**, not on a join event.
