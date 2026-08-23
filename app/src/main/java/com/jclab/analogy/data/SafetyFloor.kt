@@ -24,6 +24,19 @@ class SafetyFloor(private val context: Context) {
         }
     }
 
+    /**
+     * Chrome the system draws *over* the app you are using: the notification shade, the volume
+     * panel, heads-up notifications, the keyboard. These fire window events like any other app,
+     * but the app underneath never fires one when they go away — so treating them as the
+     * foreground app strands the meter until you happen to touch something else.
+     */
+    val systemSurfaces: Set<String> by lazy {
+        buildSet {
+            add("com.android.systemui")
+            addNotNull(inputMethodPackage())
+        }
+    }
+
     private fun MutableSet<String>.addNotNull(value: String?) {
         if (!value.isNullOrBlank()) add(value)
     }

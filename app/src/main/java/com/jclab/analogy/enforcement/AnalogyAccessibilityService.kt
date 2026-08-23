@@ -2,10 +2,12 @@ package com.jclab.analogy.enforcement
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
@@ -52,8 +54,17 @@ class AnalogyAccessibilityService : AccessibilityService() {
     private var ledger = Ledger()
     private var foregroundPackage: String? = null
     private var onHomeNetwork = false
-    private var screenOn = true
     private var warned = false
+
+    private lateinit var power: PowerManager
+    private lateinit var keyguard: KeyguardManager
+
+    /**
+     * Asked for, never remembered. A flag kept in sync by broadcasts is only ever as correct as
+     * the last broadcast that arrived, and one missed ACTION_SCREEN_OFF bills a sleeping phone.
+     */
+    private val screenOn: Boolean get() = power.isInteractive
+    private val deviceUnlocked: Boolean get() = !keyguard.isKeyguardLocked
 
     private var ticker: Job? = null
     private var lastTickElapsed = 0L
@@ -65,11 +76,11 @@ class AnalogyAccessibilityService : AccessibilityService() {
     /** Distinguishes tick lines from separate ticker runs, so a duplicate ticker is visible. */
     private var tickerSerial = 0
 
+    /** Only a prompt to re-decide: the state itself is read back from the system, not stored. */
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            screenOn = intent.action == Intent.ACTION_SCREEN_ON
             log("screen ${intent.action} ticker=${ticker?.isActive == true} balance=${ledger.balanceMillis}ms")
-            if (!screenOn) persistLedger()
+            if (intent.action == Intent.ACTION_SCREEN_OFF) persistLedger()
             evaluate()
         }
     }
@@ -102,6 +113,8 @@ class AnalogyAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         store = AnalogyStore(this)
+        power = getSystemService(PowerManager::class.java)
+        keyguard = getSystemService(KeyguardManager::class.java)
         safetyFloor = SafetyFloor(this)
         notifications = Notifications(this)
         blockScreen = BlockScreen(this) { BlockScreen.goHome(this) }
@@ -122,6 +135,9 @@ class AnalogyAccessibilityService : AccessibilityService() {
             IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_SCREEN_OFF)
+                // Unlocking changes what should be billed but changes no window, so without
+                // this the meter waits for whatever event happens to come next.
+                addAction(Intent.ACTION_USER_PRESENT)
             },
         )
         registerReceiver(grantReceiver, IntentFilter(ACTION_TAG_GRANT), RECEIVER_NOT_EXPORTED)
@@ -146,8 +162,19 @@ class AnalogyAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: return
         // Our own overlay must never be mistaken for the foreground app, or showing the Block
         // Screen would immediately look like an Allowed App and tear it back down.
-        if (pkg == packageName || pkg == foregroundPackage) return
-        if (!isTrackable(pkg)) return
+        if (pkg == packageName || pkg == foregroundPackage) {
+            log("event ignored pkg=$pkg ticker=${ticker?.isActive == true}")
+            return
+        }
+        // A shade pulled down over a Blocked App is still time spent in that app.
+        if (pkg in safetyFloor.systemSurfaces) {
+            log("surface pkg=$pkg over $foregroundPackage ticker=${ticker?.isActive == true}")
+            return
+        }
+        if (!isTrackable(pkg)) {
+            log("event untrackable pkg=$pkg ticker=${ticker?.isActive == true}")
+            return
+        }
         log("foreground $foregroundPackage -> $pkg blocked=${isBlockedApp(pkg)}")
         foregroundPackage = pkg
         evaluate()
@@ -179,6 +206,7 @@ class AnalogyAccessibilityService : AccessibilityService() {
             screenOn = screenOn,
             foregroundIsBlockedApp = isBlockedApp(foregroundPackage),
             enforcementEnabled = settings.enforcementEnabled,
+            deviceUnlocked = deviceUnlocked,
         )
 
         var enforcement = enforce(conditions, ledger)
@@ -196,7 +224,7 @@ class AnalogyAccessibilityService : AccessibilityService() {
         if (enforcement != lastEnforcement) {
             lastEnforcement = enforcement
             log(
-                "state $enforcement wifi=$onHomeNetwork screen=$screenOn " +
+                "state $enforcement wifi=$onHomeNetwork screen=$screenOn unlocked=$deviceUnlocked " +
                     "fg=$foregroundPackage balance=${ledger.balanceMillis}ms"
             )
         }
@@ -249,8 +277,12 @@ class AnalogyAccessibilityService : AccessibilityService() {
         ticker = null
     }
 
+    /**
+     * Off unless the build was made with -PtraceClock=true. The trace names the apps in the
+     * foreground, which is not something to record just because a build happens to be debuggable.
+     */
     private fun log(message: String) {
-        if (BuildConfig.DEBUG) Log.d(TAG, message)
+        if (BuildConfig.DEBUG && BuildConfig.TRACE_CLOCK) Log.d(TAG, message)
     }
 
     private suspend fun heartbeat() {

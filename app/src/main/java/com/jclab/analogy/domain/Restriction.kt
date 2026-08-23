@@ -6,6 +6,7 @@ data class Conditions(
     val screenOn: Boolean,
     val foregroundIsBlockedApp: Boolean,
     val enforcementEnabled: Boolean = true,
+    val deviceUnlocked: Boolean = true,
 )
 
 data class Enforcement(
@@ -19,7 +20,8 @@ fun enforce(conditions: Conditions, ledger: Ledger): Enforcement {
     val spending = restrictionActive && conditions.foregroundIsBlockedApp
     return Enforcement(
         restrictionActive = restrictionActive,
-        consuming = spending && conditions.screenOn && !ledger.isSpent,
+        consuming = spending && conditions.screenOn && conditions.deviceUnlocked &&
+            !ledger.isSpent,
         showBlockScreen = spending && ledger.isSpent,
     )
 }

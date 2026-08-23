@@ -104,6 +104,24 @@ class RestrictionTest {
     }
 
     @Test
+    fun `a Blocked App behind the lock screen does not consume Balance`() {
+        val result = enforce(
+            Conditions(true, screenOn = true, foregroundIsBlockedApp = true, deviceUnlocked = false),
+            ledger,
+        )
+        assertFalse(result.consuming)
+    }
+
+    @Test
+    fun `the Block Screen waits behind the lock screen rather than being torn down`() {
+        val result = enforce(
+            Conditions(true, screenOn = true, foregroundIsBlockedApp = true, deviceUnlocked = false),
+            spent,
+        )
+        assertTrue(result.showBlockScreen)
+    }
+
+    @Test
     fun `a Blocked App on screen at home consumes Balance`() {
         val result = enforce(Conditions(true, screenOn = true, foregroundIsBlockedApp = true), ledger)
         assertTrue(result.consuming)
