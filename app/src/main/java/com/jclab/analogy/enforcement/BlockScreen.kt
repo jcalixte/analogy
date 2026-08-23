@@ -98,8 +98,8 @@ class BlockScreen(
         (value * context.resources.displayMetrics.density).toInt()
 
     companion object {
-        fun goHome(service: AccessibilityService) {
+        /** False when the system refused the action, which it does during some transitions. */
+        fun goHome(service: AccessibilityService): Boolean =
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
-        }
     }
 }

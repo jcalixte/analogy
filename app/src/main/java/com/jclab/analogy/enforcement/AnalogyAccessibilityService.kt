@@ -117,7 +117,17 @@ class AnalogyAccessibilityService : AccessibilityService() {
         keyguard = getSystemService(KeyguardManager::class.java)
         safetyFloor = SafetyFloor(this)
         notifications = Notifications(this)
-        blockScreen = BlockScreen(this) { BlockScreen.goHome(this) }
+        blockScreen = BlockScreen(this) {
+            val wentHome = BlockScreen.goHome(this)
+            log("go home accepted=$wentHome fg=$foregroundPackage")
+            // Going Home does not reliably produce a window event for the launcher, and until
+            // one arrives the Block Screen sits on top of the home screen looking like a button
+            // that did nothing. Forget the app rather than wait to be told we left it.
+            if (wentHome) {
+                foregroundPackage = null
+                evaluate()
+            }
+        }
         homeNetwork = HomeNetworkMonitor(this) { ssid ->
             onHomeNetwork = ssid != null && ssid == settings.homeSsid
             evaluate()
@@ -228,7 +238,13 @@ class AnalogyAccessibilityService : AccessibilityService() {
                     "fg=$foregroundPackage balance=${ledger.balanceMillis}ms"
             )
         }
+        val wasShowing = blockScreen.isShowing
         if (enforcement.showBlockScreen) blockScreen.show() else blockScreen.hide()
+        if (blockScreen.isShowing != wasShowing) {
+            log("block screen ${if (blockScreen.isShowing) "shown" else "hidden"}")
+        } else if (enforcement.showBlockScreen && !blockScreen.isShowing) {
+            log("block screen refused to show")
+        }
 
         if (enforcement.restrictionActive) {
             val minutes = ledger.balanceMinutesCeil
