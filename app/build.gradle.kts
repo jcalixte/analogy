@@ -14,6 +14,14 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+
+        // Clock tracing names every app you open, so it is never on by default. Build a tracing
+        // APK only for a reproduction session: ./gradlew installDebug -PtraceClock=true
+        buildConfigField(
+            "boolean",
+            "TRACE_CLOCK",
+            (providers.gradleProperty("traceClock").orNull == "true").toString(),
+        )
     }
 
     buildTypes {
