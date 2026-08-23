@@ -23,6 +23,7 @@ import com.jclab.analogy.domain.TAMPER_GAP_THRESHOLD_MILLIS
 import com.jclab.analogy.domain.TamperEntry
 import com.jclab.analogy.domain.dayOf
 import com.jclab.analogy.domain.enforce
+import com.jclab.analogy.domain.isHomeEcho
 import com.jclab.analogy.domain.needsDayGrant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +66,9 @@ class AnalogyAccessibilityService : AccessibilityService() {
      */
     private val screenOn: Boolean get() = power.isInteractive
     private val deviceUnlocked: Boolean get() = !keyguard.isKeyguardLocked
+
+    private var leftPackage: String? = null
+    private var leftAtElapsed = 0L
 
     private var ticker: Job? = null
     private var lastTickElapsed = 0L
@@ -124,6 +128,8 @@ class AnalogyAccessibilityService : AccessibilityService() {
             // one arrives the Block Screen sits on top of the home screen looking like a button
             // that did nothing. Forget the app rather than wait to be told we left it.
             if (wentHome) {
+                leftPackage = foregroundPackage
+                leftAtElapsed = SystemClock.elapsedRealtime()
                 foregroundPackage = null
                 evaluate()
             }
@@ -174,6 +180,10 @@ class AnalogyAccessibilityService : AccessibilityService() {
         // Screen would immediately look like an Allowed App and tear it back down.
         if (pkg == packageName || pkg == foregroundPackage) {
             log("event ignored pkg=$pkg ticker=${ticker?.isActive == true}")
+            return
+        }
+        if (isHomeEcho(pkg, leftPackage, SystemClock.elapsedRealtime() - leftAtElapsed)) {
+            log("echo pkg=$pkg ignored on the way out")
             return
         }
         // A shade pulled down over a Blocked App is still time spent in that app.

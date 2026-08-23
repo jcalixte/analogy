@@ -6,6 +6,7 @@ import com.jclab.analogy.domain.dayOf
 import com.jclab.analogy.domain.decodeTamperLog
 import com.jclab.analogy.domain.encodeTamperLog
 import com.jclab.analogy.domain.enforce
+import com.jclab.analogy.domain.isHomeEcho
 import com.jclab.analogy.domain.needsDayGrant
 import com.jclab.analogy.domain.TamperEntry
 import org.junit.Assert.assertEquals
@@ -187,5 +188,28 @@ class TamperLogTest {
             listOf(TamperEntry(1L, 2L)),
             decodeTamperLog("1|2\nnonsense\n\n4|"),
         )
+    }
+}
+
+class ForegroundTest {
+
+    @Test
+    fun `the app just left cannot claim the foreground back on its way out`() {
+        assertTrue(isHomeEcho("com.zhiliaoapp.musically", "com.zhiliaoapp.musically", 120))
+    }
+
+    @Test
+    fun `reopening the same app later is a return, not an echo`() {
+        assertFalse(isHomeEcho("com.zhiliaoapp.musically", "com.zhiliaoapp.musically", 5_000))
+    }
+
+    @Test
+    fun `another app coming up is never an echo`() {
+        assertFalse(isHomeEcho("com.whatsapp", "com.zhiliaoapp.musically", 120))
+    }
+
+    @Test
+    fun `nothing is an echo when Go home was never tapped`() {
+        assertFalse(isHomeEcho("com.zhiliaoapp.musically", null, 120))
     }
 }
