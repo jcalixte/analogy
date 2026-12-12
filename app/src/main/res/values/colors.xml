@@ -1,5 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    The whole palette. Compose (Theme.kt), the Block Screen's plain Views, the splash and the
+    vector drawables all read these, so a colour is changed in one place.
+-->
 <resources>
+    <!-- Neutrals: warm near-black, stepping up in lightness. -->
     <color name="analogy_background">#12100E</color>
+    <color name="analogy_surface_low">#181513</color>
+    <color name="analogy_surface">#1C1917</color>
+    <color name="analogy_surface_high">#262220</color>
+    <color name="analogy_surface_highest">#302B28</color>
+    <color name="analogy_ink">#F5F1EA</color>
+    <color name="analogy_ink_soft">#B5ADA4</color>
+    <color name="analogy_outline">#8F877E</color>
+    <color name="analogy_hairline">#3B3531</color>
+
+    <!-- The one accent. -->
     <color name="analogy_leaf">#E8C39E</color>
+    <color name="analogy_on_leaf">#2A1F16</color>
+    <color name="analogy_leaf_container">#3A2B1E</color>
+    <color name="analogy_on_leaf_container">#F6DEC4</color>
+
+    <!-- Semantic: in place, and needs attention. -->
+    <color name="analogy_sage">#A9C7A0</color>
+    <color name="analogy_on_sage">#15240F</color>
+    <color name="analogy_clay">#E39A8E</color>
+    <color name="analogy_on_clay">#3B110B</color>
 </resources>
