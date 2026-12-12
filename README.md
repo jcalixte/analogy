@@ -35,7 +35,7 @@ Then put the tag somewhere you have to stand up to reach.
 
 Note: **every `installDebug` switches the accessibility service back off** — that is Android's
 behaviour for a reinstalled service, not a fault in the app. Re-enable it after each install.
-`adb shell am force-stop com.jclab.analogy` does the same, since the service lives in the app's
+`adb shell am force-stop dev.apoena.analogy` does the same, since the service lives in the app's
 process and Android does not rebind it; relaunch the activity instead of force-stopping.
 
 ## Exercising the Block Screen
@@ -44,7 +44,7 @@ Waiting out a 30-minute Balance to test a change is impractical, so debug builds
 broadcast that spends it. It is compiled out of release builds.
 
 ```sh
-adb shell am broadcast -a com.jclab.analogy.DEBUG_SPEND -p com.jclab.analogy
+adb shell am broadcast -a dev.apoena.analogy.DEBUG_SPEND -p dev.apoena.analogy
 ```
 
 <!-- docs:start -->

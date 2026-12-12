@@ -1,0 +1,36 @@
+package dev.apoena.analogy.ui
+
+import android.content.Context
+import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
+import dev.apoena.analogy.data.AnalogyState
+import dev.apoena.analogy.enforcement.AnalogyAccessibilityService
+
+/**
+ * Everything Analogy needs before it can enforce anything, read in one pass.
+ *
+ * Read once per resume and passed down, rather than checked inside each row: LazyColumn disposes
+ * items that scroll out of view, so a `remember` inside a row re-runs on the way back and two
+ * rows reading the same permission can disagree in the same frame.
+ */
+data class SetupStatus(
+    val serviceEnabled: Boolean,
+    val canDrawOverlay: Boolean,
+    val canNotify: Boolean,
+    val homeNetworkChosen: Boolean,
+    val tagPaired: Boolean,
+) {
+    val outstanding: Int
+        get() = listOf(serviceEnabled, canDrawOverlay, canNotify, homeNetworkChosen, tagPaired)
+            .count { !it }
+
+    val isComplete: Boolean get() = outstanding == 0
+}
+
+fun readSetupStatus(context: Context, state: AnalogyState) = SetupStatus(
+    serviceEnabled = AnalogyAccessibilityService.isEnabled(context),
+    canDrawOverlay = Settings.canDrawOverlays(context),
+    canNotify = NotificationManagerCompat.from(context).areNotificationsEnabled(),
+    homeNetworkChosen = state.isHomeNetworkChosen,
+    tagPaired = state.isTagPaired,
+)

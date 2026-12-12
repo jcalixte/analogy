@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.jclab.analogy"
+    namespace = "dev.apoena.analogy"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.jclab.analogy"
+        applicationId = "dev.apoena.analogy"
         minSdk = 35
         targetSdk = 36
         versionCode = 1
