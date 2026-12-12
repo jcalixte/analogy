@@ -20,9 +20,12 @@ data class SetupStatus(
     val homeNetworkChosen: Boolean,
     val tagPaired: Boolean,
 ) {
-    val outstanding: Int
+    private val steps: List<Boolean>
         get() = listOf(serviceEnabled, canDrawOverlay, canNotify, homeNetworkChosen, tagPaired)
-            .count { !it }
+
+    val total: Int get() = steps.size
+
+    val outstanding: Int get() = steps.count { !it }
 
     val isComplete: Boolean get() = outstanding == 0
 }
