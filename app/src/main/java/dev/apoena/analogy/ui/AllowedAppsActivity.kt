@@ -38,6 +38,7 @@ import androidx.lifecycle.lifecycleScope
 import dev.apoena.analogy.data.AnalogyState
 import dev.apoena.analogy.data.AnalogyStore
 import dev.apoena.analogy.data.SafetyFloor
+import dev.apoena.analogy.domain.isAllowedByDefault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,7 +49,10 @@ private data class InstalledApp(
     val icon: Drawable,
 )
 
-/** Everything is a Blocked App until you tick it here — except the safety floor, which is fixed. */
+/**
+ * Everything is a Blocked App until you tick it here — except the safety floor, which is fixed,
+ * and dev.apoena apps, which start ticked.
+ */
 class AllowedAppsActivity : ComponentActivity() {
 
     private val store by lazy { AnalogyStore(this) }
@@ -73,7 +77,8 @@ class AllowedAppsActivity : ComponentActivity() {
                             )
                             Text(
                                 "Allowed Apps never consume Balance and are never blocked. " +
-                                    "Everything you leave unticked is a Blocked App.",
+                                    "Everything you leave unticked is a Blocked App. " +
+                                    "dev.apoena apps start ticked.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
@@ -83,9 +88,14 @@ class AllowedAppsActivity : ComponentActivity() {
                             val pinned = app.packageName in safetyFloor.packages
                             AppRow(
                                 app = app,
-                                allowed = pinned || app.packageName in state.allowedPackages,
+                                allowed = pinned || app.packageName in state.allowedApps,
                                 pinned = pinned,
-                                onToggle = { toggle(state.allowedPackages, app.packageName) },
+                                onToggle = {
+                                    val allowed = app.packageName in state.allowedApps
+                                    lifecycleScope.launch {
+                                        store.setAllowed(app.packageName, !allowed)
+                                    }
+                                },
                             )
                         }
                     }
@@ -112,9 +122,14 @@ class AllowedAppsActivity : ComponentActivity() {
             Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.size(40.dp))
             Column(Modifier.padding(start = 14.dp).weight(1f)) {
                 Text(app.label, style = MaterialTheme.typography.bodyLarge)
-                if (pinned) {
+                val note = when {
+                    pinned -> "always allowed"
+                    isAllowedByDefault(app.packageName) -> "allowed by default"
+                    else -> null
+                }
+                if (note != null) {
                     Text(
-                        "always allowed",
+                        note,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -122,11 +137,6 @@ class AllowedAppsActivity : ComponentActivity() {
             }
             Checkbox(checked = allowed, onCheckedChange = { onToggle() }, enabled = !pinned)
         }
-    }
-
-    private fun toggle(current: Set<String>, packageName: String) {
-        val next = if (packageName in current) current - packageName else current + packageName
-        lifecycleScope.launch { store.setAllowedPackages(next) }
     }
 
     private fun loadApps(): List<InstalledApp> {

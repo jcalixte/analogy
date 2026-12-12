@@ -342,7 +342,7 @@ class AnalogyAccessibilityService : AccessibilityService() {
     private fun isBlockedApp(pkg: String?): Boolean {
         if (pkg == null) return false
         if (pkg in safetyFloor.packages) return false
-        return pkg !in settings.allowedPackages
+        return pkg !in settings.allowedApps
     }
 
     /**

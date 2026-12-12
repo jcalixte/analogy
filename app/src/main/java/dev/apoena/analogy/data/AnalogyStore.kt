@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dev.apoena.analogy.domain.AllowedApps
 import dev.apoena.analogy.domain.GRANT_SIZE_DEFAULT_MINUTES
 import dev.apoena.analogy.domain.Ledger
 import dev.apoena.analogy.domain.TamperEntry
@@ -26,7 +27,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 
 data class AnalogyState(
     val homeSsid: String? = null,
-    val allowedPackages: Set<String> = emptySet(),
+    val allowedApps: AllowedApps = AllowedApps(),
     val grantSizeMinutes: Int = GRANT_SIZE_DEFAULT_MINUTES,
     val tagUid: String? = null,
     val tagSecret: String? = null,
@@ -50,8 +51,11 @@ class AnalogyStore(context: Context) {
 
     suspend fun setHomeSsid(ssid: String) = store.edit { it[Keys.HOME_SSID] = ssid }
 
-    suspend fun setAllowedPackages(packages: Set<String>) =
-        store.edit { it[Keys.ALLOWED_PACKAGES] = packages }
+    suspend fun setAllowed(packageName: String, allowed: Boolean) = store.edit { prefs ->
+        val next = prefs.allowedApps().with(packageName, allowed)
+        prefs[Keys.ALLOWED_PACKAGES] = next.ticked
+        prefs[Keys.UNTICKED_DEFAULTS] = next.unticked
+    }
 
     suspend fun setGrantSizeMinutes(minutes: Int) =
         store.edit { it[Keys.GRANT_SIZE] = clampGrantSize(minutes) }
@@ -92,7 +96,7 @@ class AnalogyStore(context: Context) {
 
     private fun Preferences.toState() = AnalogyState(
         homeSsid = this[Keys.HOME_SSID],
-        allowedPackages = this[Keys.ALLOWED_PACKAGES].orEmpty(),
+        allowedApps = allowedApps(),
         grantSizeMinutes = clampGrantSize(this[Keys.GRANT_SIZE] ?: GRANT_SIZE_DEFAULT_MINUTES),
         tagUid = this[Keys.TAG_UID],
         tagSecret = this[Keys.TAG_SECRET],
@@ -107,9 +111,15 @@ class AnalogyStore(context: Context) {
         lastSeenAtEpochMillis = this[Keys.LAST_SEEN_AT],
     )
 
+    private fun Preferences.allowedApps() = AllowedApps(
+        ticked = this[Keys.ALLOWED_PACKAGES].orEmpty(),
+        unticked = this[Keys.UNTICKED_DEFAULTS].orEmpty(),
+    )
+
     private object Keys {
         val HOME_SSID = stringPreferencesKey("home_ssid")
         val ALLOWED_PACKAGES = stringSetPreferencesKey("allowed_packages")
+        val UNTICKED_DEFAULTS = stringSetPreferencesKey("unticked_default_packages")
         val GRANT_SIZE = intPreferencesKey("grant_size_minutes")
         val TAG_UID = stringPreferencesKey("tag_uid")
         val TAG_SECRET = stringPreferencesKey("tag_secret")

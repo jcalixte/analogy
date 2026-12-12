@@ -229,7 +229,8 @@ class MainActivity : ComponentActivity() {
             Column(Modifier.padding(20.dp)) {
                 Text("Apps", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "${state.allowedPackages.size} Allowed Apps. Everything else is blocked.",
+                    "${state.allowedApps.ticked.size} Allowed Apps, plus dev.apoena apps by default. " +
+                        "Everything else is blocked.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
