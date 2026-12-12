@@ -25,7 +25,7 @@ Analogy cannot enforce anything until each step on the app's Setup screen is tic
    behind a *restricted setting*; if the toggle is greyed out, open App info → ⋮ → **Allow
    restricted settings** first.
 2. **Draw the Block Screen** — the overlay permission.
-3. **Show the Balance** — notifications.
+3. **Warn before it runs out** — notifications, for a single heads-up at five minutes left.
 4. **Home Network** — the network you are on is pre-selected. The nearby-networks list needs
    location permission *and* system location switched on.
 5. **See the Wi-Fi name** — precise location permission *and* system location on. Without both,
