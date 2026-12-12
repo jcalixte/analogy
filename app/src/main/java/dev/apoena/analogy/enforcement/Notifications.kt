@@ -33,7 +33,7 @@ class Notifications(private val context: Context) {
         ID_BALANCE,
         base(CHANNEL_BALANCE)
             .setContentTitle("$minutesRemaining min left")
-            .setContentText("Scan the tag for more.")
+            .setContentText("Scan the Tag for more.")
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -46,7 +46,7 @@ class Notifications(private val context: Context) {
         ID_WARNING,
         base(CHANNEL_WARNING)
             .setContentTitle("$minutesRemaining minutes left")
-            .setContentText("Time to wrap up, or walk to the tag.")
+            .setContentText("Time to wrap up, or walk to the Tag.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .build(),
