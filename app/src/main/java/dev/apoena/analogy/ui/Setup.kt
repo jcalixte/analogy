@@ -5,6 +5,7 @@ import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import dev.apoena.analogy.data.AnalogyState
 import dev.apoena.analogy.enforcement.AnalogyAccessibilityService
+import dev.apoena.analogy.enforcement.HomeNetworkMonitor
 
 /**
  * Everything Analogy needs before it can enforce anything, read in one pass.
@@ -18,10 +19,11 @@ data class SetupStatus(
     val canDrawOverlay: Boolean,
     val canNotify: Boolean,
     val homeNetworkChosen: Boolean,
+    val networkReadable: Boolean,
     val tagPaired: Boolean,
 ) {
     private val steps: List<Boolean>
-        get() = listOf(serviceEnabled, canDrawOverlay, canNotify, homeNetworkChosen, tagPaired)
+        get() = listOf(serviceEnabled, canDrawOverlay, canNotify, homeNetworkChosen, networkReadable, tagPaired)
 
     val total: Int get() = steps.size
 
@@ -35,5 +37,6 @@ fun readSetupStatus(context: Context, state: AnalogyState) = SetupStatus(
     canDrawOverlay = Settings.canDrawOverlays(context),
     canNotify = NotificationManagerCompat.from(context).areNotificationsEnabled(),
     homeNetworkChosen = state.isHomeNetworkChosen,
+    networkReadable = HomeNetworkMonitor.canReadSsid(context),
     tagPaired = state.isTagPaired,
 )

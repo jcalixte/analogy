@@ -11,9 +11,10 @@ class StandingTest {
         serviceEnabled: Boolean = true,
         enforcementEnabled: Boolean = true,
         homeSsid: String? = "Attic",
+        networkReadable: Boolean = true,
         joinedSsid: String? = "Attic",
         balanceSpent: Boolean = false,
-    ) = standingOf(serviceEnabled, enforcementEnabled, homeSsid, joinedSsid, balanceSpent)
+    ) = standingOf(serviceEnabled, enforcementEnabled, homeSsid, networkReadable, joinedSsid, balanceSpent)
 
     @Test
     fun `joined to the Home Network with Balance left, Restriction is active`() {
@@ -29,6 +30,16 @@ class StandingTest {
     fun `on another network or on none, Restriction is dormant`() {
         assertEquals(Standing.DORMANT, standing(joinedSsid = "Cafe"))
         assertEquals(Standing.DORMANT, standing(joinedSsid = null))
+    }
+
+    @Test
+    fun `an unreadable network name is not reported as being away from home`() {
+        assertEquals(Standing.NETWORK_UNREADABLE, standing(networkReadable = false, joinedSsid = null))
+    }
+
+    @Test
+    fun `with no Home Network chosen, readability does not matter yet`() {
+        assertEquals(Standing.NO_HOME_NETWORK, standing(homeSsid = null, networkReadable = false))
     }
 
     @Test

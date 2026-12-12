@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
                 MainScreen(
                     state = state,
                     setup = setup,
-                    joinedSsid = rememberJoinedSsid(),
+                    joinedSsid = rememberJoinedSsid(setup.networkReadable),
                     onAbout = { startActivity(AboutActivity.intent(this)) },
                     onSetup = { startActivity(SetupActivity.intent(this)) },
                     onAllowedApps = { startActivity(AllowedAppsActivity.intent(this)) },
@@ -116,12 +116,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** The network this phone is joined to, as the enforcement service would read it. */
+/**
+ * The network this phone is joined to, as the enforcement service would read it. Registering
+ * again once [readable] flips is what lets the name through: Android redacts per registration.
+ */
 @Composable
-private fun rememberJoinedSsid(): String? {
+private fun rememberJoinedSsid(readable: Boolean): String? {
     val context = LocalContext.current.applicationContext
     var joined by remember { mutableStateOf<String?>(null) }
-    DisposableEffect(context) {
+    DisposableEffect(context, readable) {
         val monitor = HomeNetworkMonitor(context) { joined = it }
         runCatching { monitor.start() }
         onDispose { monitor.stop() }
@@ -149,6 +152,7 @@ fun MainScreen(
         serviceEnabled = setup.serviceEnabled,
         enforcementEnabled = state.enforcementEnabled,
         homeSsid = state.homeSsid,
+        networkReadable = setup.networkReadable,
         joinedSsid = joinedSsid,
         balanceSpent = state.ledger.isSpent,
     )
@@ -302,6 +306,8 @@ private fun StandingLine(standing: Standing, home: String) {
             Triple(scheme.primary, "Out of time", "Scan the Tag for more.")
         Standing.DORMANT ->
             Triple(scheme.onSurfaceVariant, "Dormant", "You are not joined to $home. The Balance keeps until 4am.")
+        Standing.NETWORK_UNREADABLE ->
+            Triple(scheme.error, "Not enforcing", "Android hides the Wi-Fi name from Analogy, so it cannot tell you are home.")
         Standing.NO_HOME_NETWORK ->
             Triple(scheme.onSurfaceVariant, "Dormant", "No Home Network is chosen yet.")
         Standing.SWITCHED_OFF ->

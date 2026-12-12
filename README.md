@@ -28,7 +28,9 @@ Analogy cannot enforce anything until each step on the app's Setup screen is tic
 3. **Show the Balance** — notifications.
 4. **Home Network** — the network you are on is pre-selected. The nearby-networks list needs
    location permission *and* system location switched on.
-5. **Tag** — hold the phone against the NTAG215. Pairing writes a secret and records the tag's
+5. **See the Wi-Fi name** — precise location permission *and* system location on. Without both,
+   Android hides the name of the network you are on, and Restriction never starts at home.
+6. **Tag** — hold the phone against the NTAG215. Pairing writes a secret and records the tag's
    factory UID; both must match on a later scan, so a copy on a spare tag is rejected.
 
 Then put the tag somewhere you have to stand up to reach.

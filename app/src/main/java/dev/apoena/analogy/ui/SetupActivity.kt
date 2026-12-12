@@ -3,6 +3,7 @@ package dev.apoena.analogy.ui
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -63,6 +64,15 @@ class SetupActivity : ComponentActivity() {
                     ActivityResultContracts.RequestPermission()
                 ) { refresh++ }
 
+                val location = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()
+                ) { granted ->
+                    // After two refusals, or approximate-only, Android answers without showing
+                    // anything, so the tap would look dead. App info can grant precise location.
+                    if (!granted) openAppSettings()
+                    refresh++
+                }
+
                 SetupScreen(
                     setup = setup,
                     homeSsid = state.homeSsid,
@@ -85,10 +95,25 @@ class SetupActivity : ComponentActivity() {
                         else notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                     },
                     onHomeNetwork = { startActivity(HomeNetworkActivity.intent(this)) },
+                    onNetworkName = {
+                        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) !=
+                            PackageManager.PERMISSION_GRANTED
+                        ) {
+                            location.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                        } else {
+                            startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                        }
+                    },
                     onTag = { startActivity(Intent(this, TagPairingActivity::class.java)) },
                 )
             }
         }
+    }
+
+    private fun openAppSettings() {
+        startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        )
     }
 
     private fun openNotificationSettings() {
@@ -120,6 +145,7 @@ fun SetupScreen(
     onOverlay: () -> Unit,
     onNotifications: () -> Unit,
     onHomeNetwork: () -> Unit,
+    onNetworkName: () -> Unit,
     onTag: () -> Unit,
 ) {
     val steps = listOf(
@@ -156,6 +182,18 @@ fun SetupScreen(
             done = setup.homeNetworkChosen,
             action = "Choose",
             onClick = onHomeNetwork,
+        ),
+        Step(
+            title = "See the Wi-Fi name",
+            detail = if (setup.networkReadable) {
+                "Analogy can tell when you are joined to the Home Network."
+            } else {
+                "Android hides the name of the network you are on unless Analogy has precise " +
+                    "location and system location is on. Without it, Restriction never starts."
+            },
+            done = setup.networkReadable,
+            action = "Allow",
+            onClick = onNetworkName,
         ),
         Step(
             title = "Tag",
