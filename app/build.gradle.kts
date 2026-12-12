@@ -4,6 +4,18 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// CI passes the Release tag vX.Y.Z as -PreleaseVersion=X.Y.Z; the Client only
+// offers an update when versionCode grows, so it is derived from the tag.
+val releaseVersion = providers.gradleProperty("releaseVersion").orNull
+val releaseVersionCode = releaseVersion?.let {
+    val parts = it.split(".").map(String::toInt)
+    require(parts.size == 3 && parts[1] < 100 && parts[2] < 100) {
+        "releaseVersion must be X.Y.Z with Y and Z below 100, got $it"
+    }
+    parts[0] * 10000 + parts[1] * 100 + parts[2]
+}
+val appKeystorePath = System.getenv("APP_KEYSTORE_PATH")
+
 android {
     namespace = "dev.apoena.analogy"
     compileSdk = 36
@@ -12,8 +24,8 @@ android {
         applicationId = "dev.apoena.analogy"
         minSdk = 35
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = releaseVersionCode ?: 1
+        versionName = releaseVersion ?: "0.0.0-dev"
 
         // Clock tracing names every app you open, so it is never on by default. Build a tracing
         // APK only for a reproduction session: ./gradlew installDebug -PtraceClock=true
@@ -24,9 +36,23 @@ android {
         )
     }
 
+    signingConfigs {
+        if (appKeystorePath != null) {
+            create("release") {
+                storeFile = file(appKeystorePath)
+                storePassword = System.getenv("APP_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("APP_KEY_ALIAS")
+                keyPassword = System.getenv("APP_KEY_PASSWORD")
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
