@@ -218,7 +218,7 @@ class AnalogyAccessibilityService : AccessibilityService() {
         scope.launch { store.setLastSeenAt(System.currentTimeMillis()) }
         stopTicker()
         blockScreen.hide()
-        notifications.clearBalance()
+        notifications.clearWarning()
         homeNetwork.stop()
         runCatching { unregisterReceiver(screenReceiver) }
         runCatching { unregisterReceiver(grantReceiver) }
@@ -268,17 +268,14 @@ class AnalogyAccessibilityService : AccessibilityService() {
 
         if (enforcement.restrictionActive) {
             val minutes = ledger.balanceMinutesCeil
-            if (minutes != lastShownMinutes) {
-                lastShownMinutes = minutes
-                notifications.showBalance(minutes)
-            }
+            lastShownMinutes = minutes
             if (!warned && minutes in 1..Notifications.WARNING_THRESHOLD_MINUTES) {
                 warned = true
                 notifications.showWarning(minutes)
             }
+            if (minutes == 0) notifications.clearWarning()
         } else {
             lastShownMinutes = -1
-            notifications.clearBalance()
         }
 
         if (enforcement.consuming) ensureTicker() else stopTicker()

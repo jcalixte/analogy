@@ -15,10 +15,10 @@ class Notifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
     init {
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_BALANCE, "Balance", NotificationManager.IMPORTANCE_LOW)
-                .apply { description = "Minutes remaining while Restriction is active" }
-        )
+        // The ongoing Balance notification contradicted the warning ("0 min left" beside
+        // "5 minutes left"); drop it from installs that still have it.
+        manager.cancel(ID_BALANCE_RETIRED)
+        manager.deleteNotificationChannel(CHANNEL_BALANCE_RETIRED)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_WARNING, "Running out", NotificationManager.IMPORTANCE_HIGH)
                 .apply { description = "Heads-up when five minutes remain" }
@@ -28,19 +28,6 @@ class Notifications(private val context: Context) {
                 .apply { description = "Shown when Analogy cannot enforce Restriction" }
         )
     }
-
-    fun showBalance(minutesRemaining: Int) = notify(
-        ID_BALANCE,
-        base(CHANNEL_BALANCE)
-            .setContentTitle("$minutesRemaining min left")
-            .setContentText("Scan the Tag for more.")
-            .setOngoing(true)
-            .setSilent(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .build(),
-    )
-
-    fun clearBalance() = manager.cancel(ID_BALANCE)
 
     fun showWarning(minutesRemaining: Int) = notify(
         ID_WARNING,
@@ -84,10 +71,10 @@ class Notifications(private val context: Context) {
     }
 
     companion object {
-        private const val CHANNEL_BALANCE = "balance"
+        private const val CHANNEL_BALANCE_RETIRED = "balance"
         private const val CHANNEL_WARNING = "warning"
         private const val CHANNEL_TAMPER = "tamper"
-        private const val ID_BALANCE = 101
+        private const val ID_BALANCE_RETIRED = 101
         private const val ID_WARNING = 102
         private const val ID_TAMPER = 103
 

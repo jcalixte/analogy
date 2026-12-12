@@ -169,8 +169,8 @@ fun SetupScreen(
             onClick = onOverlay,
         ),
         Step(
-            title = "Show the Balance",
-            detail = "A notification with the minutes left while Restriction is active.",
+            title = "Warn before it runs out",
+            detail = "One notification when five minutes of Balance remain.",
             done = setup.canNotify,
             action = "Allow",
             onClick = onNotifications,
