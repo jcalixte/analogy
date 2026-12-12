@@ -19,7 +19,7 @@ Requires JDK 17 and Android SDK platform 36. `local.properties` points at the SD
 
 ## First run
 
-Analogy cannot enforce anything until each item in the app's Setup card is ticked:
+Analogy cannot enforce anything until each step on the app's Setup screen is ticked:
 
 1. **Enforcement service** — Accessibility → Analogy. On a sideloaded build Android blocks this
    behind a *restricted setting*; if the toggle is greyed out, open App info → ⋮ → **Allow
