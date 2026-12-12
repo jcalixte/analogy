@@ -82,6 +82,7 @@ _Avoid_: audit log, history, cheat log
 - Exactly one **Day Grant** is issued per **Day**; **Tag Grants** are unlimited
 - One **Tag Scan** produces exactly one **Tag Grant**
 - Every installed app is either a **Blocked App** or an **Allowed App** — never both, never neither
+- An app whose package name starts with `dev.apoena.` is an **Allowed App** until the user unticks it; every other app is a **Blocked App** until ticked
 - Leaving the **Home Network** makes **Restriction** dormant; it does not affect the **Balance**
 - **Restriction** is active only when the **Enforcement Switch** is on *and* the **Home Network** is joined
 - Every interval with the **Enforcement Switch** off becomes one **Tamper Log** entry
