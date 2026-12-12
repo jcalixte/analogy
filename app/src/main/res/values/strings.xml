@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Analogy</string>
+    <string name="about">About</string>
+    <string name="back">Back</string>
+    <string name="version">Version %1$s (%2$d)</string>
     <string name="accessibility_service_description">Analogy needs to see which app is in the foreground so it can tell a Blocked App from an Allowed App, and draw the Block Screen when your Balance runs out. It does not read screen content.</string>
 </resources>

@@ -9,6 +9,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,18 +24,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import dev.apoena.analogy.R
 import dev.apoena.analogy.data.AnalogyState
 import dev.apoena.analogy.data.AnalogyStore
 import dev.apoena.analogy.domain.GRANT_SIZE_CEILING_MINUTES
@@ -67,11 +72,19 @@ class MainActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         item {
-                            Text(
-                                "Analogy",
-                                style = MaterialTheme.typography.headlineLarge,
-                                modifier = Modifier.padding(top = 24.dp),
-                            )
+                            Row(
+                                Modifier.fillMaxWidth().padding(top = 24.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "Analogy",
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = { startActivity(AboutActivity.intent(this@MainActivity)) }) {
+                                    Text(stringResource(R.string.about))
+                                }
+                            }
                         }
                         item { MasterSwitch(state, setup) }
                         item { BalanceCard(state) }

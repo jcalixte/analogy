@@ -57,6 +57,7 @@
         <activity android:name=".ui.HomeNetworkActivity" android:exported="false" />
         <activity android:name=".ui.AllowedAppsActivity" android:exported="false" />
         <activity android:name=".ui.TagPairingActivity" android:exported="false" />
+        <activity android:name=".ui.AboutActivity" android:exported="false" />
 
         <activity
             android:name=".nfc.TagScanActivity"
