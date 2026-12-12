@@ -6,6 +6,7 @@ import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.location.LocationManager
 import android.content.IntentFilter
 import android.os.PowerManager
 import android.os.SystemClock
@@ -80,11 +81,19 @@ class AnalogyAccessibilityService : AccessibilityService() {
     /** Distinguishes tick lines from separate ticker runs, so a duplicate ticker is visible. */
     private var tickerSerial = 0
 
-    /** Only a prompt to re-decide: the state itself is read back from the system, not stored. */
+    /**
+     * Only a prompt to re-decide: the state itself is read back from the system, not stored.
+     * Screen on and a location toggle also re-read the SSID, which may have become readable.
+     */
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             log("screen ${intent.action} ticker=${ticker?.isActive == true} balance=${ledger.balanceMillis}ms")
             if (intent.action == Intent.ACTION_SCREEN_OFF) persistLedger()
+            if (intent.action == Intent.ACTION_SCREEN_ON ||
+                intent.action == LocationManager.MODE_CHANGED_ACTION
+            ) {
+                homeNetwork.restart()
+            }
             evaluate()
         }
     }
@@ -154,6 +163,7 @@ class AnalogyAccessibilityService : AccessibilityService() {
                 // Unlocking changes what should be billed but changes no window, so without
                 // this the meter waits for whatever event happens to come next.
                 addAction(Intent.ACTION_USER_PRESENT)
+                addAction(LocationManager.MODE_CHANGED_ACTION)
             },
         )
         registerReceiver(grantReceiver, IntentFilter(ACTION_TAG_GRANT), RECEIVER_NOT_EXPORTED)
