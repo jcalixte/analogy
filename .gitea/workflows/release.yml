@@ -11,12 +11,13 @@ jobs:
   release:
     runs-on: ubuntu-latest
     # Persistent volumes instead of actions/cache: nothing to restore, the runner allows `ci-*`
-    # volumes and runs one job at a time, so no two jobs share them.
+    # volumes and runs one job at a time, so no two jobs write them at once. The SDK volume is
+    # shared by every App: the same SDK, kept once instead of once per App.
     container:
       image: docker.gitea.com/runner-images:ubuntu-latest
       volumes:
         - ci-analogy-gradle:/root/.gradle
-        - ci-analogy-android-sdk:/root/.android/sdk
+        - ci-shared-android-sdk:/root/.android/sdk
     env:
       APK_NAME: dev.apoena.analogy-${{ gitea.ref_name }}.apk
     steps:
