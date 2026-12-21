@@ -68,7 +68,7 @@ The NTAG215 NFC tag paired at setup, physically placed somewhere that makes reac
 Reading a tag whose factory UID and written secret both match the paired Tag. Produces a Tag Grant.
 
 **Enforcement Switch**:
-The single in-app control that turns all enforcement on and off. Switching it off is a one-tap bypass by design.
+The single in-app control that turns all enforcement on and off. Switching it off costs a Tag Scan, the same walk as a Tag Grant, and never also grants time; switching it on is one tap. Until a Tag is paired, off is one tap too.
 _Avoid_: pause, master switch, kill switch, disable
 
 **Tamper Log**:
@@ -85,6 +85,7 @@ _Avoid_: audit log, history, cheat log
 - An app whose package name starts with `dev.apoena.` is an **Allowed App** until the user unticks it; every other app is a **Blocked App** until ticked
 - Leaving every **Home Network** makes **Restriction** dormant; it does not affect the **Balance**
 - **Restriction** is active only when the **Enforcement Switch** is on *and* a **Home Network** is joined
+- Switching the **Enforcement Switch** off takes one **Tag Scan**; that scan produces no **Tag Grant**
 - Every interval with the **Enforcement Switch** off becomes one **Tamper Log** entry
 - A **System Surface** over a **Blocked App** does not pause the **Balance**; the app underneath
   is still the app being used
@@ -115,4 +116,7 @@ _Avoid_: audit log, history, cheat log
 - the notification shade and the keyboard were treated as apps you had switched to, which
   stopped the meter until you happened to touch something else — resolved: they are **System
   Surfaces**, and time spent under one belongs to the app underneath.
+- the **Enforcement Switch** was a one-tap bypass, which made it cheaper to switch enforcement
+  off than to earn more time — resolved: switching off costs a **Tag Scan**, so nothing in the
+  app is easier than the walk.
 - "first connection each day" would never fire for a phone that stays home overnight — resolved: the **Day Grant** triggers on the first moment **Restriction** is *active* in a **Day**, not on a join event.

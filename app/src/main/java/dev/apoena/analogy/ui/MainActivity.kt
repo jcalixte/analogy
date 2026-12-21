@@ -99,12 +99,17 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * The one control that matters, and deliberately a one-tap bypass. Switching off is recorded
-     * in the Tamper Log rather than prevented — the app records, it does not resist.
+     * The one control that matters. Switching off costs a Tag Scan, the same walk as more time,
+     * and still lands in the Tamper Log; switching back on is one tap. Before a Tag is paired
+     * there is nothing to scan, and nothing is fully enforced yet either, so off is one tap too.
      */
     private fun flipEnforcementSwitch(state: AnalogyState, setup: SetupStatus) {
         if (!setup.serviceEnabled) {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
+        if (state.enforcementEnabled && state.isTagPaired) {
+            startActivity(SwitchOffActivity.intent(this))
             return
         }
         lifecycleScope.launch {
@@ -182,6 +187,7 @@ fun MainScreen(
                 EnforcementSwitch(
                     serviceEnabled = setup.serviceEnabled,
                     enabled = state.enforcementEnabled,
+                    tagPaired = state.isTagPaired,
                     offSince = ongoingSince?.atZone(zone),
                     onClick = onEnforcementSwitch,
                 )
@@ -348,6 +354,7 @@ private fun StandingLine(standing: Standing, joined: String, homes: Set<String>)
 private fun EnforcementSwitch(
     serviceEnabled: Boolean,
     enabled: Boolean,
+    tagPaired: Boolean,
     offSince: ZonedDateTime?,
     onClick: () -> Unit,
 ) {
@@ -376,7 +383,8 @@ private fun EnforcementSwitch(
                 Text(
                     when {
                         !serviceEnabled -> "The accessibility service is off, so nothing is enforced."
-                        on -> "On. Switching off is one tap, and goes in the Tamper Log."
+                        on && tagPaired -> "On. Switching off takes a Tag\u00A0Scan."
+                        on -> "On. Once a Tag is paired, switching off takes a Tag\u00A0Scan."
                         offSince != null -> "Off since ${tamperStart(offSince)}. It is going in the Tamper Log."
                         else -> "Off. It is going in the Tamper Log."
                     },
