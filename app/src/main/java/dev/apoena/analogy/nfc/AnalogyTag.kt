@@ -44,6 +44,14 @@ object AnalogyTag {
         }
     }
 
+    /** The paired Tag, and nothing else: the factory UID *and* the written secret must match. */
+    fun isPaired(uid: String, secrets: List<String?>, pairedUid: String?, pairedSecret: String?): Boolean =
+        pairedUid != null && pairedSecret != null && uid == pairedUid && pairedSecret in secrets
+
+    /** What reader mode already read off the tag, so checking it needs no second round trip. */
+    fun cachedSecretOn(tag: Tag): String? =
+        runCatching { Ndef.get(tag)?.cachedNdefMessage }.getOrNull()?.let(::secretIn)
+
     fun secretIn(message: NdefMessage): String? = message.records
         .firstOrNull { it.toMimeType() == MIME_TYPE }
         ?.payload

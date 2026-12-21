@@ -48,11 +48,10 @@ class TagScanActivity : ComponentActivity() {
 
     private fun matches(intent: Intent, uid: String?, secret: String?): Boolean {
         val tag = intent.getParcelableExtra(NfcAdapter.EXTRA_TAG, Tag::class.java) ?: return false
-        if (AnalogyTag.uidOf(tag) != uid) return false
         val messages = intent.getParcelableArrayExtra(
             NfcAdapter.EXTRA_NDEF_MESSAGES,
             NdefMessage::class.java,
         ).orEmpty()
-        return messages.any { AnalogyTag.secretIn(it) == secret }
+        return AnalogyTag.isPaired(AnalogyTag.uidOf(tag), messages.map(AnalogyTag::secretIn), uid, secret)
     }
 }
