@@ -15,7 +15,7 @@ disabling the service in Settings. Two further bypasses were surfaced and **deli
 accepted** rather than engineered against, because hardening one door while others stand
 open buys nothing:
 
-- Turning wifi off means the **Home Network** is not joined, so **Restriction** never
+- Turning wifi off means no **Home Network** is joined, so **Restriction** never
   activates and the phone is unlimited on mobile data.
 - The **Tag** can be re-paired freely at any time, including to a spare tag kept somewhere
   convenient.

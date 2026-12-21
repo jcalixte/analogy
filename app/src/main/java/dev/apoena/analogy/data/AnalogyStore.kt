@@ -26,7 +26,7 @@ import java.time.LocalDate
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "analogy")
 
 data class AnalogyState(
-    val homeSsid: String? = null,
+    val homeSsids: Set<String> = emptySet(),
     val allowedApps: AllowedApps = AllowedApps(),
     val grantSizeMinutes: Int = GRANT_SIZE_DEFAULT_MINUTES,
     val tagUid: String? = null,
@@ -38,7 +38,7 @@ data class AnalogyState(
     val lastSeenAtEpochMillis: Long? = null,
 ) {
     val isTagPaired: Boolean get() = tagUid != null && tagSecret != null
-    val isHomeNetworkChosen: Boolean get() = !homeSsid.isNullOrBlank()
+    val isHomeNetworkChosen: Boolean get() = homeSsids.isNotEmpty()
 }
 
 class AnalogyStore(context: Context) {
@@ -49,7 +49,10 @@ class AnalogyStore(context: Context) {
 
     fun stateNow(): AnalogyState = runBlocking { state.first() }
 
-    suspend fun setHomeSsid(ssid: String) = store.edit { it[Keys.HOME_SSID] = ssid }
+    suspend fun setHomeSsids(ssids: Set<String>) = store.edit {
+        it[Keys.HOME_SSIDS] = ssids.map(String::trim).filter(String::isNotEmpty).toSet()
+        it.remove(Keys.LEGACY_HOME_SSID)
+    }
 
     suspend fun setAllowed(packageName: String, allowed: Boolean) = store.edit { prefs ->
         val next = prefs.allowedApps().with(packageName, allowed)
@@ -95,7 +98,7 @@ class AnalogyStore(context: Context) {
     }
 
     private fun Preferences.toState() = AnalogyState(
-        homeSsid = this[Keys.HOME_SSID],
+        homeSsids = homeSsids(),
         allowedApps = allowedApps(),
         grantSizeMinutes = clampGrantSize(this[Keys.GRANT_SIZE] ?: GRANT_SIZE_DEFAULT_MINUTES),
         tagUid = this[Keys.TAG_UID],
@@ -111,13 +114,19 @@ class AnalogyStore(context: Context) {
         lastSeenAtEpochMillis = this[Keys.LAST_SEEN_AT],
     )
 
+    /** Before there could be several, the one Home Network lived under its own key. */
+    private fun Preferences.homeSsids(): Set<String> =
+        (this[Keys.HOME_SSIDS] ?: setOfNotNull(this[Keys.LEGACY_HOME_SSID]))
+            .filterNot(String::isBlank).toSet()
+
     private fun Preferences.allowedApps() = AllowedApps(
         ticked = this[Keys.ALLOWED_PACKAGES].orEmpty(),
         unticked = this[Keys.UNTICKED_DEFAULTS].orEmpty(),
     )
 
     private object Keys {
-        val HOME_SSID = stringPreferencesKey("home_ssid")
+        val LEGACY_HOME_SSID = stringPreferencesKey("home_ssid")
+        val HOME_SSIDS = stringSetPreferencesKey("home_ssids")
         val ALLOWED_PACKAGES = stringSetPreferencesKey("allowed_packages")
         val UNTICKED_DEFAULTS = stringSetPreferencesKey("unticked_default_packages")
         val GRANT_SIZE = intPreferencesKey("grant_size_minutes")

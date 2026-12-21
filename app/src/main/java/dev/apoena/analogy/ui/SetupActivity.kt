@@ -75,7 +75,7 @@ class SetupActivity : ComponentActivity() {
 
                 SetupScreen(
                     setup = setup,
-                    homeSsid = state.homeSsid,
+                    homeSsids = state.homeSsids,
                     onBack = ::finish,
                     onService = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                     onOverlay = {
@@ -139,7 +139,7 @@ private class Step(
 @Composable
 fun SetupScreen(
     setup: SetupStatus,
-    homeSsid: String?,
+    homeSsids: Set<String>,
     onBack: () -> Unit,
     onService: () -> Unit,
     onOverlay: () -> Unit,
@@ -176,9 +176,14 @@ fun SetupScreen(
             onClick = onNotifications,
         ),
         Step(
-            title = "Home Network",
-            detail = if (setup.homeNetworkChosen) "$homeSsid. Restriction is active while you are joined to it."
-            else "Restriction is active only while you are joined to it.",
+            title = "Home Networks",
+            detail = if (setup.homeNetworkChosen) {
+                "${homeNetworkNames(homes = homeSsids, conjunction = "and")}. " +
+                    "Restriction is active while you are joined to " +
+                    (if (homeSsids.size == 1) "it." else "any of them.")
+            } else {
+                "Restriction is active only while you are joined to one."
+            },
             done = setup.homeNetworkChosen,
             action = "Choose",
             onClick = onHomeNetwork,

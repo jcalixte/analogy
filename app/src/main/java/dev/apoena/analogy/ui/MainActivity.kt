@@ -151,7 +151,7 @@ fun MainScreen(
     val standing = standingOf(
         serviceEnabled = setup.serviceEnabled,
         enforcementEnabled = state.enforcementEnabled,
-        homeSsid = state.homeSsid,
+        homeSsids = state.homeSsids,
         networkReadable = setup.networkReadable,
         joinedSsid = joinedSsid,
         balanceSpent = state.ledger.isSpent,
@@ -176,7 +176,7 @@ fun MainScreen(
                     live = standing == Standing.ACTIVE || standing == Standing.SPENT,
                     modifier = Modifier.padding(horizontal = Space.gutter).padding(top = Space.xl),
                 )
-                StandingLine(standing, state.homeSsid.orEmpty())
+                StandingLine(standing, joinedSsid.orEmpty(), state.homeSsids)
             }
             item {
                 EnforcementSwitch(
@@ -297,15 +297,19 @@ private fun SetupCall(setup: SetupStatus, onSetup: () -> Unit) {
 }
 
 @Composable
-private fun StandingLine(standing: Standing, home: String) {
+private fun StandingLine(standing: Standing, joined: String, homes: Set<String>) {
     val scheme = MaterialTheme.colorScheme
     val (color, label, detail) = when (standing) {
         Standing.ACTIVE ->
-            Triple(scheme.tertiary, "Restriction active", "You are joined to $home.")
+            Triple(scheme.tertiary, "Restriction active", "You are joined to $joined.")
         Standing.SPENT ->
             Triple(scheme.primary, "Out of time", "Scan the Tag for more.")
         Standing.DORMANT ->
-            Triple(scheme.onSurfaceVariant, "Dormant", "You are not joined to $home. The Balance keeps until 4am.")
+            Triple(
+                scheme.onSurfaceVariant,
+                "Dormant",
+                "You are not joined to ${homeNetworkNames(homes)}. The Balance keeps until 4am.",
+            )
         Standing.NETWORK_UNREADABLE ->
             Triple(scheme.error, "Not enforcing", "Android hides the Wi-Fi name from Analogy, so it cannot tell you are home.")
         Standing.NO_HOME_NETWORK ->

@@ -55,7 +55,10 @@ class AnalogyAccessibilityService : AccessibilityService() {
     private var settings = AnalogyState()
     private var ledger = Ledger()
     private var foregroundPackage: String? = null
-    private var onHomeNetwork = false
+    private var joinedSsid: String? = null
+
+    /** Derived, not cached: a Home Network added while already joined to it counts at once. */
+    private val onHomeNetwork: Boolean get() = joinedSsid != null && joinedSsid in settings.homeSsids
     private var warned = false
 
     private lateinit var power: PowerManager
@@ -144,7 +147,7 @@ class AnalogyAccessibilityService : AccessibilityService() {
             }
         }
         homeNetwork = HomeNetworkMonitor(this) { ssid ->
-            onHomeNetwork = ssid != null && ssid == settings.homeSsid
+            joinedSsid = ssid
             evaluate()
         }
 

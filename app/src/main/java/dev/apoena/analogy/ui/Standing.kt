@@ -14,7 +14,7 @@ enum class Standing {
     /** Android hides the SSID from Analogy, so it cannot tell whether it is home. */
     NETWORK_UNREADABLE,
 
-    /** Not joined to the Home Network: Restriction is dormant and the Balance keeps. */
+    /** Not joined to any Home Network: Restriction is dormant and the Balance keeps. */
     DORMANT,
 
     /** Restriction is active and there is Balance left. */
@@ -34,16 +34,16 @@ enum class Standing {
 fun standingOf(
     serviceEnabled: Boolean,
     enforcementEnabled: Boolean,
-    homeSsid: String?,
+    homeSsids: Set<String>,
     networkReadable: Boolean,
     joinedSsid: String?,
     balanceSpent: Boolean,
 ): Standing = when {
     !serviceEnabled -> Standing.SERVICE_OFF
     !enforcementEnabled -> Standing.SWITCHED_OFF
-    homeSsid.isNullOrBlank() -> Standing.NO_HOME_NETWORK
+    homeSsids.none(String::isNotBlank) -> Standing.NO_HOME_NETWORK
     !networkReadable -> Standing.NETWORK_UNREADABLE
-    joinedSsid != homeSsid -> Standing.DORMANT
+    joinedSsid !in homeSsids -> Standing.DORMANT
     balanceSpent -> Standing.SPENT
     else -> Standing.ACTIVE
 }

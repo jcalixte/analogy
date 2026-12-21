@@ -24,9 +24,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,8 +50,9 @@ import kotlinx.coroutines.launch
 enum class NearbyAccess { READY, PERMISSION_MISSING, LOCATION_OFF }
 
 /**
- * One list, filtered as you type. The network you are on now leads it and is pre-selected,
- * because that is the answer in every real setup.
+ * One list, filtered as you type, where every ticked network is a Home Network. The network you
+ * are on now leads it and is pre-ticked on first setup, because that is the answer in every real
+ * setup; a second home or a holiday rental is one more tick.
  *
  * Listing nearby networks costs ACCESS_FINE_LOCATION and a system location toggle, so the screen
  * has to say so explicitly when either is missing — getScanResults returns an empty list rather
@@ -78,20 +79,23 @@ class HomeNetworkActivity : ComponentActivity() {
                 val access = remember(refresh) { nearbyAccess() }
                 val connected = remember(refresh) { currentSsid() }
                 val nearby = remember(refresh) { scanResults() }
-                var chosen by remember(state.homeSsid, connected) {
-                    mutableStateOf(state.homeSsid ?: connected.orEmpty())
-                }
+                // Only an edit is held here, so the saved set still arrives after the first frame
+                // and a trip to location settings does not undo the ticks made before it.
+                var draft by rememberSaveable { mutableStateOf<List<String>?>(null) }
+                val ticked = draft?.toSet() ?: state.homeSsids.ifEmpty { setOfNotNull(connected) }
 
                 HomeNetworkScreen(
-                    chosen = chosen,
+                    ticked = ticked,
                     connected = connected,
-                    home = state.homeSsid?.takeUnless(String::isBlank),
+                    homes = state.homeSsids.sorted(),
                     nearby = nearby,
                     access = access,
-                    onChoose = { chosen = it },
+                    onToggle = { ssid ->
+                        draft = ArrayList(if (ssid in ticked) ticked - ssid else ticked + ssid)
+                    },
                     onConfirm = {
                         lifecycleScope.launch {
-                            store.setHomeSsid(chosen.trim())
+                            store.setHomeSsids(ticked)
                             finish()
                         }
                     },
@@ -144,20 +148,21 @@ class HomeNetworkActivity : ComponentActivity() {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeNetworkScreen(
-    chosen: String,
+    ticked: Set<String>,
     connected: String?,
-    home: String?,
+    homes: List<String>,
     nearby: List<String>,
     access: NearbyAccess,
-    onChoose: (String) -> Unit,
+    onToggle: (String) -> Unit,
     onConfirm: () -> Unit,
     onGrantPermission: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     onBack: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val choices = remember(connected, home, nearby, query) {
-        networkChoices(connected, home, nearby, query)
+    // A typed name, once ticked, has to survive the filter being cleared.
+    val choices = remember(connected, homes, ticked, nearby, query) {
+        networkChoices(connected, homes, (ticked - homes.toSet()).sorted() + nearby, query)
     }
 
     ScreenFrame {
@@ -166,8 +171,9 @@ fun HomeNetworkScreen(
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 item {
                     ScreenTitle(
-                        title = "Home Network",
-                        lede = "Restriction is active whenever you are joined to this network.",
+                        title = "Home Networks",
+                        lede = "Restriction is active whenever you are joined to any network ticked here. " +
+                            "Going away? Tick the Wi-Fi where you are staying.",
                         modifier = Modifier.padding(horizontal = Space.gutter),
                     )
                 }
@@ -186,12 +192,12 @@ fun HomeNetworkScreen(
                         ssid = choice.ssid,
                         note = when (choice.note) {
                             NetworkChoice.Note.CONNECTED -> "You are joined to this now"
-                            NetworkChoice.Note.HOME -> "Your Home Network"
+                            NetworkChoice.Note.HOME -> "A Home Network"
                             NetworkChoice.Note.TYPED -> "Not in the list. Use this exact name"
                             null -> null
                         },
-                        selected = chosen == choice.ssid,
-                        onClick = { onChoose(choice.ssid) },
+                        ticked = choice.ssid in ticked,
+                        onClick = { onToggle(choice.ssid) },
                     )
                     Hairline(Modifier.padding(horizontal = Space.gutter))
                 }
@@ -224,9 +230,13 @@ fun HomeNetworkScreen(
                 }
             }
             PrimaryButton(
-                text = if (chosen.isBlank()) "Choose a network" else "Use ${chosen.trim()}",
+                text = when (ticked.size) {
+                    0 -> "Tick a network"
+                    1 -> "Use ${ticked.single()}"
+                    else -> "Use these ${ticked.size} networks"
+                },
                 onClick = onConfirm,
-                enabled = chosen.isNotBlank(),
+                enabled = ticked.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Space.gutter, vertical = Space.lg),
             )
         }
@@ -234,17 +244,17 @@ fun HomeNetworkScreen(
 }
 
 @Composable
-private fun NetworkRow(ssid: String, note: String?, selected: Boolean, onClick: () -> Unit) {
+private fun NetworkRow(ssid: String, note: String?, ticked: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .toggleable(value = ticked, role = Role.Checkbox, onValueChange = { onClick() })
             .heightIn(min = Size.row)
             .padding(horizontal = Space.gutter, vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.lg),
     ) {
-        RadioButton(selected = selected, onClick = null)
+        Checkbox(checked = ticked, onCheckedChange = null)
         Column {
             Text(ssid, style = MaterialTheme.typography.bodyLarge)
             if (note != null) {

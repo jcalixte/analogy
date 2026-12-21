@@ -10,11 +10,11 @@ class StandingTest {
     private fun standing(
         serviceEnabled: Boolean = true,
         enforcementEnabled: Boolean = true,
-        homeSsid: String? = "Attic",
+        homeSsids: Set<String> = setOf("Attic"),
         networkReadable: Boolean = true,
         joinedSsid: String? = "Attic",
         balanceSpent: Boolean = false,
-    ) = standingOf(serviceEnabled, enforcementEnabled, homeSsid, networkReadable, joinedSsid, balanceSpent)
+    ) = standingOf(serviceEnabled, enforcementEnabled, homeSsids, networkReadable, joinedSsid, balanceSpent)
 
     @Test
     fun `joined to the Home Network with Balance left, Restriction is active`() {
@@ -33,13 +33,21 @@ class StandingTest {
     }
 
     @Test
+    fun `any one of several Home Networks makes Restriction active`() {
+        val homes = setOf("Attic", "Gite-du-Lac")
+        assertEquals(Standing.ACTIVE, standing(homeSsids = homes, joinedSsid = "Gite-du-Lac"))
+        assertEquals(Standing.ACTIVE, standing(homeSsids = homes, joinedSsid = "Attic"))
+        assertEquals(Standing.DORMANT, standing(homeSsids = homes, joinedSsid = "Cafe"))
+    }
+
+    @Test
     fun `an unreadable network name is not reported as being away from home`() {
         assertEquals(Standing.NETWORK_UNREADABLE, standing(networkReadable = false, joinedSsid = null))
     }
 
     @Test
     fun `with no Home Network chosen, readability does not matter yet`() {
-        assertEquals(Standing.NO_HOME_NETWORK, standing(homeSsid = null, networkReadable = false))
+        assertEquals(Standing.NO_HOME_NETWORK, standing(homeSsids = emptySet(), networkReadable = false))
     }
 
     @Test
@@ -49,8 +57,8 @@ class StandingTest {
 
     @Test
     fun `with no Home Network chosen, an unreadable network is not mistaken for it`() {
-        assertEquals(Standing.NO_HOME_NETWORK, standing(homeSsid = null, joinedSsid = null))
-        assertEquals(Standing.NO_HOME_NETWORK, standing(homeSsid = " ", joinedSsid = " "))
+        assertEquals(Standing.NO_HOME_NETWORK, standing(homeSsids = emptySet(), joinedSsid = null))
+        assertEquals(Standing.NO_HOME_NETWORK, standing(homeSsids = setOf(" "), joinedSsid = " "))
     }
 
     @Test

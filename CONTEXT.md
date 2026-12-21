@@ -1,7 +1,7 @@
 # Analogy
 
 An Android app that makes phone use at home cost something. While connected to the
-Home Network, apps are unusable unless there is Balance left, and the only way to
+a Home Network, apps are unusable unless there is Balance left, and the only way to
 get more Balance is to physically walk to an NFC tag and scan it.
 
 ## Language
@@ -9,11 +9,11 @@ get more Balance is to physically walk to an NFC tag and scan it.
 ### Place and state
 
 **Home Network**:
-The wifi SSID the user designates as home. Identified by name only, never by access point, so mesh handover and band switching do not deactivate Restriction.
+A wifi SSID the user designates as home. There can be several: a second home or a holiday rental is one more Home Network. Identified by name only, never by access point, so mesh handover and band switching do not deactivate Restriction.
 _Avoid_: home wifi, my network, home AP
 
 **Restriction**:
-The state, active only while joined to the Home Network, in which Blocked Apps require Balance.
+The state, active only while joined to a Home Network, in which Blocked Apps require Balance.
 _Avoid_: lockdown, focus mode, blocking mode
 
 ### Time
@@ -31,7 +31,7 @@ The configurable number of minutes a Grant sets the Balance to. Defaults to 30; 
 _Avoid_: session length, limit, duration
 
 **Day Grant**:
-The single automatic Grant issued the first moment Restriction is active in a given Day — on joining the Home Network, or at the 4am reset if already joined.
+The single automatic Grant issued the first moment Restriction is active in a given Day — on joining a Home Network, or at the 4am reset if already joined.
 
 **Tag Grant**:
 A Grant issued in response to a Tag Scan. Unlimited in number, costly in effort, and never cumulative.
@@ -77,14 +77,14 @@ _Avoid_: audit log, history, cheat log
 
 ## Relationships
 
-- **Restriction** is active if and only if the phone is joined to the **Home Network**
+- **Restriction** is active if and only if the phone is joined to a **Home Network**; which one makes no difference
 - A **Day Grant** and a **Tag Grant** are both **Grants**; they differ only in what triggers them
 - Exactly one **Day Grant** is issued per **Day**; **Tag Grants** are unlimited
 - One **Tag Scan** produces exactly one **Tag Grant**
 - Every installed app is either a **Blocked App** or an **Allowed App** — never both, never neither
 - An app whose package name starts with `dev.apoena.` is an **Allowed App** until the user unticks it; every other app is a **Blocked App** until ticked
-- Leaving the **Home Network** makes **Restriction** dormant; it does not affect the **Balance**
-- **Restriction** is active only when the **Enforcement Switch** is on *and* the **Home Network** is joined
+- Leaving every **Home Network** makes **Restriction** dormant; it does not affect the **Balance**
+- **Restriction** is active only when the **Enforcement Switch** is on *and* a **Home Network** is joined
 - Every interval with the **Enforcement Switch** off becomes one **Tamper Log** entry
 - A **System Surface** over a **Blocked App** does not pause the **Balance**; the app underneath
   is still the app being used
@@ -95,16 +95,19 @@ _Avoid_: audit log, history, cheat log
 
 ## Example dialogue
 
-> **Dev:** "If I'm on the Home Network with zero Balance and I open Spotify, do I see the Block Screen?"
+> **Dev:** "If I'm on a Home Network with zero Balance and I open Spotify, do I see the Block Screen?"
 > **Julien:** "Only if Spotify is a Blocked App. If it's an Allowed App, nothing happens — and it wouldn't have burned Balance on the way down either."
 >
 > **Dev:** "And if I walk out the front door mid-session?"
-> **Julien:** "Restriction is off the moment I leave the Home Network. Whatever Balance is left just sits there."
+> **Julien:** "Restriction is off the moment I leave the Home Network."
+>
+> **Dev:** "And on holiday?"
+> **Julien:** "I tick the rental's Wi-Fi as another Home Network. Same Balance, same single Day Grant. Whatever Balance is left just sits there."
 
 ## Flagged ambiguities
 
 - "30 minutes" was used to mean both a duration of real time and a meter of app use — resolved: **Balance** is a meter, ticking only during screen-on time in a **Blocked App**.
-- "connecting to wifi gives 30 minutes" implied a Grant per connection, which airplane mode would make free — resolved: joining the **Home Network** activates **Restriction**; only the first join each **Day** produces a **Day Grant**.
+- "connecting to wifi gives 30 minutes" implied a Grant per connection, which airplane mode would make free — resolved: joining a **Home Network** activates **Restriction**; only the first join each **Day** produces a **Day Grant**.
 - a deliberate switch-off and a service killed by the system are indistinguishable to the user and to the app — resolved: both land in the **Tamper Log**, which records "not enforced" rather than accusing.
 - "whitelisted" — resolved to **Allowed App**, to pair symmetrically with **Blocked App**.
 - "30 minutes more" implied Grants accumulate, which would let a burst of Tag Scans buy an evening — resolved: a **Grant** *sets* the **Balance** to the **Grant Size**, which is therefore a hard ceiling on any single sitting.

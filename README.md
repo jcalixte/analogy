@@ -4,7 +4,7 @@
 
 <h1 align="center">Analogy</h1>
 
-An Android app that makes phone use at home cost something. While connected to the
+An Android app that makes phone use at home cost something. While connected to a
 Home Network, apps are unusable unless there is Balance left, and the only way to get
 more Balance is to physically walk to an NFC tag and scan it.
 
@@ -26,7 +26,8 @@ Analogy cannot enforce anything until each step on the app's Setup screen is tic
    restricted settings** first.
 2. **Draw the Block Screen** — the overlay permission.
 3. **Warn before it runs out** — notifications, for a single heads-up at five minutes left.
-4. **Home Network** — the network you are on is pre-selected. The nearby-networks list needs
+4. **Home Networks** — the network you are on is pre-ticked. Tick as many as you like (a holiday
+   rental, a second home); Restriction runs on any of them. The nearby-networks list needs
    location permission *and* system location switched on.
 5. **See the Wi-Fi name** — precise location permission *and* system location on. Without both,
    Android hides the name of the network you are on, and Restriction never starts at home.
