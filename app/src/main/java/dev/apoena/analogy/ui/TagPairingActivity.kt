@@ -7,42 +7,23 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Nfc
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import dev.apoena.analogy.data.AnalogyStore
@@ -145,7 +126,12 @@ fun TagPairingScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                PairingEmblem(pairing)
+                TagEmblem(
+                    listening = pairing == Pairing.Waiting || pairing is Pairing.Failed,
+                    done = pairing == Pairing.Paired,
+                    doneColor = MaterialTheme.colorScheme.tertiary,
+                    onDoneColor = MaterialTheme.colorScheme.onTertiary,
+                )
                 Text(
                     title,
                     style = MaterialTheme.typography.headlineLarge,
@@ -170,88 +156,5 @@ fun TagPairingScreen(
                 }
             }
         }
-    }
-}
-
-private val EmblemSize = 200.dp
-private val EmblemCore = 80.dp
-private val EmblemIcon = 36.dp
-private val RingStroke = 1.5.dp
-private const val RINGS = 3
-private const val RING_ALPHA = 0.7f
-private const val RIPPLE_MILLIS = 2400
-
-/**
- * Rings travel outward while the phone is listening for a tag and stand still when it is not, so
- * the motion means "hold it here now" rather than decorating the wait.
- */
-@Composable
-private fun PairingEmblem(pairing: Pairing) {
-    val scheme = MaterialTheme.colorScheme
-    val listening = pairing == Pairing.Waiting || pairing is Pairing.Failed
-    val phase = if (listening && !rememberReducedMotion()) {
-        val ripple = rememberInfiniteTransition(label = "listening")
-        ripple.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(RIPPLE_MILLIS, easing = LinearEasing), RepeatMode.Restart),
-            label = "ripple",
-        ).value
-    } else {
-        0f
-    }
-    val ringColor = when {
-        pairing == Pairing.Paired -> scheme.tertiary
-        listening -> scheme.primary
-        else -> scheme.outline
-    }
-    Box(Modifier.size(EmblemSize), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val inner = EmblemCore.toPx() / 2
-            val outer = size.minDimension / 2 - RingStroke.toPx()
-            repeat(RINGS) { ring ->
-                val travelled = (phase + ring.toFloat() / RINGS) % 1f
-                drawCircle(
-                    color = ringColor,
-                    radius = inner + (outer - inner) * travelled,
-                    alpha = (1f - travelled) * RING_ALPHA,
-                    style = Stroke(RingStroke.toPx()),
-                )
-            }
-        }
-        Box(
-            Modifier
-                .size(EmblemCore)
-                .background(
-                    if (pairing == Pairing.Paired) scheme.tertiary else scheme.surfaceContainerHigh,
-                    CircleShape,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (pairing == Pairing.Paired) {
-                Icon(
-                    Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = scheme.onTertiary,
-                    modifier = Modifier.size(EmblemIcon),
-                )
-            } else {
-                Icon(
-                    Icons.Rounded.Nfc,
-                    contentDescription = null,
-                    tint = if (listening) scheme.primary else scheme.onSurfaceVariant,
-                    modifier = Modifier.size(EmblemIcon),
-                )
-            }
-        }
-    }
-}
-
-/** True when the system has animations switched off, which is Android's reduced-motion setting. */
-@Composable
-private fun rememberReducedMotion(): Boolean {
-    val resolver = LocalContext.current.contentResolver
-    return remember(resolver) {
-        Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
 }
