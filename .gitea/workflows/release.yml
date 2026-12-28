@@ -68,5 +68,5 @@ jobs:
         env:
           STORE_GITEA_TOKEN: ${{ secrets.STORE_GITEA_TOKEN }}
         run: |
-          curl -fsS https://git.apoena.dev/julien/store/raw/branch/main/fdroid/pin-release.mjs \
+          curl -fsS https://git.apoena.dev/api/v1/repos/julien/store/raw/fdroid/pin-release.mjs \
             | node - dev.apoena.analogy "$GITHUB_REF_NAME"
